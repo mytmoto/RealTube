@@ -35,6 +35,11 @@
     invoke-static {v1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->checkVideo(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;)V
     return-void
     :cond_2
+    const/4 p0, 0x3
+    if-ne v0, p0, :cond_3
+    invoke-static {v1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sendReport(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;)V
+    return-void
+    :cond_3
     invoke-static {v1, v2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->onAiDetected(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;Ljava/lang/String;)V
     return-void
 .end method

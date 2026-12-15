@@ -997,9 +997,9 @@
     invoke-virtual {p0, v1}, Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/AppDialogPresenter;->appendSingleButton(Lcom/liskovsoft/smartyoutubetv2/common/app/models/playback/ui/OptionItem;)V
     iget-object v0, p1, Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;->videoId:Ljava/lang/String;
     if-eqz v0, :ret
-    const-string v1, "Report channel to community AI list (QR code)"
+    const-string v1, "Report channel as AI (hide + send to community list)"
     new-instance v2, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter$Report;
-    invoke-direct {v2, p0, p1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter$Report;-><init>(Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/AppDialogPresenter;Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;)V
+    invoke-direct {v2, p0, p1, p2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter$Report;-><init>(Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/AppDialogPresenter;Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/menu/VideoMenuPresenter$VideoMenuCallback;)V
     invoke-static {v1, v2}, Lcom/liskovsoft/smartyoutubetv2/common/app/models/playback/ui/UiOptionItem;->from(Ljava/lang/CharSequence;Lcom/liskovsoft/smartyoutubetv2/common/app/models/playback/ui/OptionCallback;)Lcom/liskovsoft/smartyoutubetv2/common/app/models/playback/ui/OptionItem;
     move-result-object v1
     invoke-virtual {p0, v1}, Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/AppDialogPresenter;->appendSingleButton(Lcom/liskovsoft/smartyoutubetv2/common/app/models/playback/ui/OptionItem;)V
@@ -1071,4 +1071,87 @@
     invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v3
     return-object v3
+.end method
+
+# random per-install ID (rate limiting on the relay); nothing personal
+.method public static deviceId()Ljava/lang/String;
+    .locals 4
+    invoke-static {}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->prefs()Landroid/content/SharedPreferences;
+    move-result-object v0
+    if-nez v0, :have
+    const-string v1, "unknown-device"
+    return-object v1
+    :have
+    const-string v1, "device_id"
+    const/4 v2, 0x0
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    if-nez v2, :done
+    invoke-static {}, Ljava/util/UUID;->randomUUID()Ljava/util/UUID;
+    move-result-object v2
+    invoke-virtual {v2}, Ljava/util/UUID;->toString()Ljava/lang/String;
+    move-result-object v2
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v3
+    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    move-result-object v3
+    invoke-interface {v3}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :done
+    return-object v2
+.end method
+
+# background thread: POST the report to the RealTube relay (files a GitHub issue for review)
+.method public static sendReport(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;)V
+    .locals 5
+    :try_start_0
+    new-instance v0, Lorg/json/JSONObject;
+    invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
+    const-string v1, "channelId"
+    iget-object v2, p0, Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;->channelId:Ljava/lang/String;
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v1, "name"
+    invoke-virtual {p0}, Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;->getAuthor()Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v1, "videoId"
+    iget-object v2, p0, Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;->videoId:Ljava/lang/String;
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v1, "device"
+    invoke-static {}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->deviceId()Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "UTF-8"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->getBytes(Ljava/lang/String;)[B
+    move-result-object v0
+    new-instance v1, Ljava/net/URL;
+    const-string v2, "https://ai-channel-list-relay.mytguy.workers.dev/report"
+    invoke-direct {v1, v2}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v1}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v1
+    check-cast v1, Ljava/net/HttpURLConnection;
+    const/16 v2, 0x3a98
+    invoke-virtual {v1, v2}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
+    invoke-virtual {v1, v2}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
+    const-string v2, "POST"
+    invoke-virtual {v1, v2}, Ljava/net/HttpURLConnection;->setRequestMethod(Ljava/lang/String;)V
+    const/4 v2, 0x1
+    invoke-virtual {v1, v2}, Ljava/net/HttpURLConnection;->setDoOutput(Z)V
+    const-string v2, "Content-Type"
+    const-string v3, "application/json"
+    invoke-virtual {v1, v2, v3}, Ljava/net/HttpURLConnection;->setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V
+    const-string v2, "User-Agent"
+    const-string v3, "RealTube"
+    invoke-virtual {v1, v2, v3}, Ljava/net/HttpURLConnection;->setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V
+    invoke-virtual {v1}, Ljava/net/HttpURLConnection;->getOutputStream()Ljava/io/OutputStream;
+    move-result-object v2
+    invoke-virtual {v2, v0}, Ljava/io/OutputStream;->write([B)V
+    invoke-virtual {v2}, Ljava/io/OutputStream;->close()V
+    invoke-virtual {v1}, Ljava/net/HttpURLConnection;->getResponseCode()I
+    invoke-virtual {v1}, Ljava/net/HttpURLConnection;->disconnect()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :ret
+    :ret
+    return-void
 .end method

@@ -18,14 +18,14 @@ Settings → General → **Hide content**:
 
 In any video's menu:
 - **Mark channel as AI (hide everywhere)** / **Unmark channel as AI**
-- **Report channel to community AI list (QR code)**
+- **Report channel as AI** – one click: hides the channel on your device and sends it to the community list for review (no account needed)
 
 Also: separate app ID (`org.realtube.tv`) so it installs next to SmartTube, crash reporting and analytics turned off, in-app updates from this repository, and settings can be restored from SmartTube backups.
 
 ## Blocking AI is an ongoing effort — help us
 New AI channels appear every day, and no filter can catch them all on its own. RealTube's lists are kept up to date by its users and reviewers, so if you see something that looks AI-generated, please send it in:
 
-- **In the app:** open the video's menu and choose **Report channel to community AI list**. To hide it on your own device right away, also choose **Mark channel as AI**.
+- **In the app:** open the video's menu and choose **Report channel as AI**. That's it — the channel disappears for you right away and goes to a reviewer.
 - **On GitHub:** open an issue with the **Report AI channel or video** form in [youtube-ai-channel-list](https://github.com/mytmoto/youtube-ai-channel-list/issues/new/choose). You can submit a channel, or just a single video you think is AI.
 
 Every report is reviewed by a person before anything is added. Channels that mainly publish AI-generated content are added to the list, and every RealTube user picks up the change automatically within 12 hours. If a channel was added by mistake, report that the same way and it will be reviewed again.
@@ -47,7 +47,7 @@ Install it with a file manager (allow "Unknown sources" for it) or from a PC: `a
 RealTube has no analytics, no tracking and no crash reporting. Besides YouTube itself (as in SmartTube), it only connects to:
 - **raw.githubusercontent.com** – to download the community AI channel lists (at most every 12 hours) and to check for RealTube updates
 - **www.youtube.com** – to read a video's public page for YouTube's AI label, when "Check YouTube's AI label" is on
-- **api.qrserver.com** – to draw the QR code when you report a channel; only the public channel and video links are sent
+- **ai-channel-list-relay.mytguy.workers.dev** – only when you press *Report channel as AI*: sends the channel ID, channel name, the video ID and a random install ID (used only to stop spam; it isn't linked to you or your Google account). The relay files the report as a public GitHub issue for review.
 
 Your "Mark channel as AI" choices stay on your device.
 
