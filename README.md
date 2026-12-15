@@ -35,7 +35,7 @@ Every report is reviewed by a person before anything is added. Channels that mai
 - Built for arm64 devices (e.g. Nvidia Shield). Not tested beyond that yet.
 
 ## Install
-Download the APK from **Releases**, then install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install RealTube_32.97_arm64-v8a.apk`.
+Download **[RealTube_32.97_arm64-v8a.apk](download/RealTube_32.97_arm64-v8a.apk)** (checksum in [SHA256SUMS.txt](download/SHA256SUMS.txt)), then install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install RealTube_32.97_arm64-v8a.apk`.
 
 ## Build it yourself
 RealTube is SmartTube 32.97 plus the changes in [`patches/`](patches). To rebuild from the official SmartTube APK, see [`build.sh`](build.sh) (needs Java, [apktool](https://github.com/iBotPeaches/Apktool) and [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer)).
