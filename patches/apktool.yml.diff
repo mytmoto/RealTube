@@ -1,0 +1,11 @@
+--- dec_orig/apktool.yml	2026-12-15 00:02:45.208330665 +0000
++++ dec4/apktool.yml	2026-12-14 21:02:44.871771383 +0000
+@@ -13,7 +13,7 @@
+   renameManifestPackage: null
+ versionInfo:
+   versionCode: 2487
+-  versionName: 32.97
++  versionName: 32.97-realtube
+ resourcesAreCompressed: false
+ sharedLibrary: false
+ sparseResources: false
