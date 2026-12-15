@@ -1,16 +1,21 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_arm64-v8a.apk"
         ]
     },
-
+    "32.97.2": {
+        "versionCode": 24872,
+        "changelog": [
+            "One-click 'Report channel as AI': hides the channel and sends it for review, no QR code or account needed"
+        ]
+    },
     "32.97.1": {
         "versionCode": 24871,
         "changelog": [

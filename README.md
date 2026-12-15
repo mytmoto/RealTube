@@ -36,8 +36,8 @@ Every report is reviewed by a person before anything is added. Channels that mai
 
 ## Install
 Pick the APK for your device from [`download/`](download) (checksums in [SHA256SUMS.txt](download/SHA256SUMS.txt)):
-- **[RealTube_32.97.1_arm64-v8a.apk](download/RealTube_32.97.1_arm64-v8a.apk)**: Nvidia Shield and most newer devices
-- **[RealTube_32.97.1_armeabi-v7a.apk](download/RealTube_32.97.1_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
+- **[RealTube_32.97.2_arm64-v8a.apk](download/RealTube_32.97.2_arm64-v8a.apk)**: Nvidia Shield and most newer devices
+- **[RealTube_32.97.2_armeabi-v7a.apk](download/RealTube_32.97.2_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
 
 Install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install -r <file>.apk`.
 
