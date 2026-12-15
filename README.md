@@ -22,6 +22,14 @@ In any video's menu:
 
 Also: separate app ID (`org.realtube.tv`) so it installs next to SmartTube, crash reporting and analytics turned off, built-in updater disabled, and settings can be restored from SmartTube backups.
 
+## Blocking AI is an ongoing effort — help us
+New AI channels appear every day, and no filter can catch them all on its own. RealTube's lists are kept up to date by its users and reviewers, so if you see something that looks AI-generated, please send it in:
+
+- **In the app:** open the video's menu and choose **Report channel to community AI list**. To hide it on your own device right away, also choose **Mark channel as AI**.
+- **On GitHub:** open an issue with the **Report AI channel or video** form in [youtube-ai-channel-list](https://github.com/mytmoto/youtube-ai-channel-list/issues/new/choose). You can submit a channel, or just a single video you think is AI.
+
+Every report is reviewed by a person before anything is added. Channels that mainly publish AI-generated content are added to the list, and every RealTube user picks up the change automatically within 12 hours. If a channel was added by mistake, report that the same way and it will be reviewed again.
+
 ## Limits
 - No filter catches every AI video; YouTube doesn't mark them in video lists. Name matching against community lists can hide a few real channels with generic names (turn that switch off if so).
 - Built for arm64 devices (e.g. Nvidia Shield). Not tested beyond that yet.
