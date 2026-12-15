@@ -86,64 +86,6 @@
      .line 184
      invoke-virtual {p0}, Lcom/liskovsoft/smartyoutubetv2/common/app/presenters/settings/GeneralSettingsPresenter;->getContext()Landroid/content/Context;
  
---- dec_orig/smali_classes2/com/liskovsoft/appupdatechecker2/AppUpdateChecker.smali	2026-12-15 00:02:41.262794123 +0000
-+++ dec4/smali_classes2/com/liskovsoft/appupdatechecker2/AppUpdateChecker.smali	2026-12-14 21:02:41.507365998 +0000
-@@ -355,6 +355,8 @@
- .method public checkForUpdates(Ljava/lang/String;)V
-     .locals 2
- 
-+    return-void
-+
-     const/4 v0, 0x1
- 
-     new-array v0, v0, [Ljava/lang/String;
-@@ -372,6 +374,8 @@
- .method public checkForUpdates([Ljava/lang/String;)V
-     .locals 2
- 
-+    return-void
-+
-     .line 71
-     invoke-virtual {p0}, Lcom/liskovsoft/appupdatechecker2/AppUpdateChecker;->isUpdateCheckEnabled()Z
- 
-@@ -409,6 +413,8 @@
- .method public forceCheckForUpdates(Ljava/lang/String;)V
-     .locals 2
- 
-+    return-void
-+
-     const/4 v0, 0x1
- 
-     new-array v0, v0, [Ljava/lang/String;
-@@ -426,6 +432,8 @@
- .method public forceCheckForUpdates([Ljava/lang/String;)V
-     .locals 0
- 
-+    return-void
-+
-     .line 83
-     invoke-direct {p0, p1}, Lcom/liskovsoft/appupdatechecker2/AppUpdateChecker;->checkForUpdatesInt([Ljava/lang/String;)V
- 
-@@ -448,6 +456,8 @@
- .method public installUpdate()V
-     .locals 2
- 
-+    return-void
-+
-     .line 177
-     iget-object v0, p0, Lcom/liskovsoft/appupdatechecker2/AppUpdateChecker;->mContext:Landroid/content/Context;
- 
-@@ -465,6 +475,10 @@
- .method public isUpdateCheckEnabled()Z
-     .locals 5
- 
-+    const/4 v0, 0x0
-+
-+    return v0
-+
-     .line 181
-     iget-object v0, p0, Lcom/liskovsoft/appupdatechecker2/AppUpdateChecker;->mSettingsManager:Lcom/liskovsoft/appupdatechecker2/other/SettingsManager;
- 
 --- dec_orig/smali/com/liskovsoft/smartyoutubetv2/common/utils/Utils.smali	2026-12-15 00:02:41.292895318 +0000
 +++ dec4/smali/com/liskovsoft/smartyoutubetv2/common/utils/Utils.smali	2026-12-14 21:02:39.543368438 +0000
 @@ -56,9 +56,9 @@
@@ -210,3 +152,13 @@
      <string name="search_background_playback">Background play while searching/browsing a channel</string>
      <string name="search_exit_shortcut">Exit from the search</string>
      <string name="search_hint">Search for videos</string>
+--- dec_orig/res/values/arrays.xml	2026-12-15 00:02:39.995483574 +0000
++++ dec4/res/values/arrays.xml	2026-12-15 01:27:35.296996886 +0000
+@@ -166,6 +166,6 @@
+         <item>Беларуская|be</item>
+     </string-array>
+     <string-array name="update_urls">
+-        <item>https://github.com/yuliskov/SmartTubeNext/releases/download/latest/smarttube_beta2.json</item>
++        <item>https://raw.githubusercontent.com/mytmoto/realtube/main/update/realtube.json</item>
+     </string-array>
+ </resources>

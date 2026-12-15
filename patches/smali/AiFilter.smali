@@ -333,7 +333,7 @@
     const-string v3, "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt"
     aput-object v3, v1, v2
     const/4 v2, 0x1
-    const-string v3, "https://raw.githubusercontent.com/echosintherain/aiblockyoutube/main/block.txt"
+    const-string v3, "https://raw.githubusercontent.com/mytmoto/youtube-ai-channel-list/main/list.txt"
     aput-object v3, v1, v2
     const/4 v2, 0x2
     const-string v3, "https://raw.githubusercontent.com/NikoboiNFTB/DeSlop/refs/heads/main/block/list.txt"

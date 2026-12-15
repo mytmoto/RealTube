@@ -20,7 +20,7 @@ In any video's menu:
 - **Mark channel as AI (hide everywhere)** / **Unmark channel as AI**
 - **Report channel to community AI list (QR code)**
 
-Also: separate app ID (`org.realtube.tv`) so it installs next to SmartTube, crash reporting and analytics turned off, built-in updater disabled, and settings can be restored from SmartTube backups.
+Also: separate app ID (`org.realtube.tv`) so it installs next to SmartTube, crash reporting and analytics turned off, in-app updates from this repository, and settings can be restored from SmartTube backups.
 
 ## Blocking AI is an ongoing effort — help us
 New AI channels appear every day, and no filter can catch them all on its own. RealTube's lists are kept up to date by its users and reviewers, so if you see something that looks AI-generated, please send it in:
@@ -32,10 +32,24 @@ Every report is reviewed by a person before anything is added. Channels that mai
 
 ## Limits
 - No filter catches every AI video; YouTube doesn't mark them in video lists. Name matching against community lists can hide a few real channels with generic names (turn that switch off if so).
-- Built for arm64 devices (e.g. Nvidia Shield). Not tested beyond that yet.
+- Tested mainly on Nvidia Shield.
 
 ## Install
-Download **[RealTube_32.97_arm64-v8a.apk](download/RealTube_32.97_arm64-v8a.apk)** (checksum in [SHA256SUMS.txt](download/SHA256SUMS.txt)), then install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install RealTube_32.97_arm64-v8a.apk`.
+Pick the APK for your device from [`download/`](download) (checksums in [SHA256SUMS.txt](download/SHA256SUMS.txt)):
+- **[RealTube_32.97.1_arm64-v8a.apk](download/RealTube_32.97.1_arm64-v8a.apk)**: Nvidia Shield and most newer devices
+- **[RealTube_32.97.1_armeabi-v7a.apk](download/RealTube_32.97.1_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
+
+Install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install -r <file>.apk`.
+
+**Updates:** RealTube checks for new versions itself (Settings → About → Check for updates) and offers to install them. Your settings are kept.
+
+## Privacy
+RealTube has no analytics, no tracking and no crash reporting. Besides YouTube itself (as in SmartTube), it only connects to:
+- **raw.githubusercontent.com** – to download the community AI channel lists (at most every 12 hours) and to check for RealTube updates
+- **www.youtube.com** – to read a video's public page for YouTube's AI label, when "Check YouTube's AI label" is on
+- **api.qrserver.com** – to draw the QR code when you report a channel; only the public channel and video links are sent
+
+Your "Mark channel as AI" choices stay on your device.
 
 ## Build it yourself
 RealTube is SmartTube 32.97 plus the changes in [`patches/`](patches). To rebuild from the official SmartTube APK, see [`build.sh`](build.sh) (needs Java, [apktool](https://github.com/iBotPeaches/Apktool) and [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer)).
@@ -43,7 +57,7 @@ Signing keys are never stored in this repository.
 
 ## Credits
 - [SmartTube](https://github.com/yuliskov/SmartTube) by yuliskov (MIT) — the whole app this is built on.
-- Community AI channel lists: [AiSList](https://github.com/Override92/AiSList) (CC BY-NC 4.0), [DeSlop](https://github.com/NikoboiNFTB/DeSlop), [AI Block for YouTube](https://github.com/echosintherain/aiblockyoutube), and [youtube-ai-channel-list](https://github.com/mytmoto/youtube-ai-channel-list).
+- Community AI channel lists: [AiSList](https://github.com/Override92/AiSList) (CC BY-NC 4.0), [DeSlop](https://github.com/NikoboiNFTB/DeSlop) (GPL-3.0), and [youtube-ai-channel-list](https://github.com/mytmoto/youtube-ai-channel-list) (CC0).
 
 ## License
 MIT — see [LICENSE](LICENSE).

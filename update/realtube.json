@@ -1,0 +1,22 @@
+{
+    "package": {
+        "downloadUrlList": [
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_armeabi-v7a.apk"
+        ],
+        "downloadUrlList_armeabi-v7a": [
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_armeabi-v7a.apk"
+        ],
+        "downloadUrlList_arm64-v8a": [
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.1_arm64-v8a.apk"
+        ]
+    },
+
+    "32.97.1": {
+        "versionCode": 24871,
+        "changelog": [
+            "In-app updates now come from RealTube",
+            "New 32-bit (armeabi-v7a) build for more TV devices",
+            "Community lists: added the RealTube list, removed a list without a license"
+        ]
+    }
+}
