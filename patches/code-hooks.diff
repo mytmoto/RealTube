@@ -4,7 +4,7 @@
  
      .line 484
      :cond_0
-+    invoke-static {p1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->isAiContent(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;)Z
++    invoke-static {p1, p0}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->isAiContent(Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/Video;Lcom/liskovsoft/smartyoutubetv2/common/app/models/data/VideoGroup;)Z
 +
 +    move-result v0
 +
