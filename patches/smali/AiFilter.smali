@@ -11,6 +11,8 @@
 .field private static sEnabled:Z
 .field private static sLists:Z
 .field private static sLabel:Z
+.field private static sWarn:Z
+.field private static sDesc:Ljava/util/regex/Pattern;
 .field private static sListStarted:Z
 .field private static sText:Ljava/util/regex/Pattern;
 .field private static sAuthor:Ljava/util/regex/Pattern;
@@ -69,6 +71,10 @@
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
     move-result v1
     sput-boolean v1, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sLabel:Z
+    const-string v1, "ai_warn"
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v1
+    sput-boolean v1, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sWarn:Z
     const-string v1, "marked"
     const/4 v2, 0x0
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getStringSet(Ljava/lang/String;Ljava/util/Set;)Ljava/util/Set;
@@ -328,6 +334,10 @@
     new-instance v0, Ljava/lang/StringBuilder;
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
     const/4 v1, 0x3
+    sget-boolean v2, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sWarn:Z
+    if-eqz v2, :dl_nowarn
+    const/4 v1, 0x4
+    :dl_nowarn
     new-array v1, v1, [Ljava/lang/String;
     const/4 v2, 0x0
     const-string v3, "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt"
@@ -338,6 +348,13 @@
     const/4 v2, 0x2
     const-string v3, "https://raw.githubusercontent.com/NikoboiNFTB/DeSlop/refs/heads/main/block/list.txt"
     aput-object v3, v1, v2
+    array-length v2, v1
+    const/4 v3, 0x4
+    if-ne v2, v3, :dl_go
+    const/4 v2, 0x3
+    const-string v3, "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt"
+    aput-object v3, v1, v2
+    :dl_go
     array-length v2, v1
     const/4 v3, 0x0
     :goto_dl
@@ -571,6 +588,12 @@
     const-string v0, "YouTube AI label"
     return-object v0
     :cond_owner
+    invoke-static {p0}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->descMatch(Ljava/lang/String;)Z
+    move-result v0
+    if-eqz v0, :cond_owner2
+    const-string v0, "AI disclosed in description"
+    return-object v0
+    :cond_owner2
     sget-object v5, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sHandles:Ljava/util/HashSet;
     const/4 v4, 0x0
     if-nez v5, :cond_o1
@@ -723,7 +746,11 @@
     const-string v1, "ai_lists"
     sget-boolean v2, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sLists:Z
     invoke-static {p0, v0, v1, v2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->addToggle(Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Z)V
-    const-string v0, "Check YouTube's AI label when a video plays (skip and block channel)"
+    const-string v0, "Also hide channels that are probably AI (stricter, may hide a few real creators)"
+    const-string v1, "ai_warn"
+    sget-boolean v2, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sWarn:Z
+    invoke-static {p0, v0, v1, v2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->addToggle(Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Z)V
+    const-string v0, "Check YouTube's AI label and the description when a video plays (skip and block channel)"
     const-string v1, "ai_label"
     sget-boolean v2, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sLabel:Z
     invoke-static {p0, v0, v1, v2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->addToggle(Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Z)V
@@ -788,6 +815,13 @@
     if-eqz v2, :cond_c
     sput-boolean v0, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sLabel:Z
     :cond_c
+    const-string v2, "ai_warn"
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :cond_c2
+    sput-boolean v0, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sWarn:Z
+    invoke-static {}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->refreshLists()V
+    :cond_c2
     invoke-static {}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->prefs()Landroid/content/SharedPreferences;
     move-result-object v2
     if-eqz v2, :cond_d
@@ -1154,4 +1188,73 @@
     .catchall {:try_start_0 .. :try_end_0} :ret
     :ret
     return-void
+.end method
+
+# force the community lists to download again (used when the warnlist toggle changes)
+.method public static refreshLists()V
+    .locals 4
+    :try_start_0
+    invoke-static {}, Lcom/liskovsoft/sharedutils/prefs/GlobalPreferences;->context()Landroid/content/Context;
+    move-result-object v0
+    if-eqz v0, :ret
+    new-instance v1, Ljava/io/File;
+    invoke-virtual {v0}, Landroid/content/Context;->getFilesDir()Ljava/io/File;
+    move-result-object v2
+    const-string v3, "ai_channels.txt"
+    invoke-direct {v1, v2, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    const-wide/16 v2, 0x0
+    invoke-virtual {v1, v2, v3}, Ljava/io/File;->setLastModified(J)Z
+    const/4 v0, 0x0
+    sput-boolean v0, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sListStarted:Z
+    invoke-static {}, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->ensureLists()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :ret
+    :ret
+    return-void
+.end method
+
+# true when the video's description openly says it was made with AI
+.method public static descMatch(Ljava/lang/String;)Z
+    .locals 4
+    const/4 v3, 0x0
+    const-string v0, "\"shortDescription\":\""
+    invoke-virtual {p0, v0}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result v0
+    if-gez v0, :have
+    return v3
+    :have
+    add-int/lit8 v0, v0, 0x14
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+    move-result v1
+    add-int/lit16 v2, v0, 0x1388
+    invoke-static {v1, v2}, Ljava/lang/Math;->min(II)I
+    move-result v1
+    if-gt v1, v0, :sub
+    return v3
+    :sub
+    invoke-virtual {p0, v0, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "\",\""
+    invoke-virtual {v0, v1}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result v1
+    if-lez v1, :pat
+    invoke-virtual {v0, v3, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object v0
+    :pat
+    const-string v1, "\\n"
+    const-string v2, " "
+    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;
+    move-result-object v0
+    sget-object v1, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sDesc:Ljava/util/regex/Pattern;
+    if-nez v1, :match
+    const-string v1, "(?iu)(\\b(is|are|was|were|fully|entirely|completely|100%)\\s+ai[\\s\\-]?generated\\b|\\b(generated|made|created|produced|animated|voiced|narrated|composed|edited|written)\\s+(entirely\\s+|fully\\s+|completely\\s+)?(by|with|using|via)\\s+(an?\\s+)?(ai|a\\.i\\.|artificial intelligence|sora|veo|midjourney|runway|kling|suno|udio|elevenlabs|hailuo|pika|luma|stable diffusion|dall[\\s\\-]?e)\\b|#(aigenerated|aiart|aivideo|aimusic|aianimation|aishorts|aistory|aicover|aiartwork|soraai|veo3|klingai|sunoai|midjourney|aislop)\\b|\\b(ai|artificial intelligence)\\s+(voice|narration|voiceover|voice-over|visuals|images|footage)\\s+(used|by|from)\\b|\\bcontains\\s+ai[\\s\\-]?generated\\b)"
+    invoke-static {v1}, Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;
+    move-result-object v1
+    sput-object v1, Lcom/liskovsoft/smartyoutubetv2/common/utils/AiFilter;->sDesc:Ljava/util/regex/Pattern;
+    :match
+    invoke-virtual {v1, v0}, Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/util/regex/Matcher;->find()Z
+    move-result v0
+    return v0
 .end method

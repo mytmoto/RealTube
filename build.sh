@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Rebuild RealTube from the official SmartTube 32.97 arm64 APK.
-# Usage: APKTOOL=apktool.jar SIGNER=uber-apk-signer.jar ./build.sh SmartTube_beta_32.97_arm64-v8a.apk your-keystore.jks key-alias
+# Rebuild RealTube from an official SmartTube APK (any ABI, any recent version).
+# Usage: APKTOOL=apktool.jar SIGNER=uber-apk-signer.jar ./build.sh SmartTube_beta_32.99_arm64-v8a.apk your-keystore.jks key-alias
+# Version: SmartTube 32.99 + patches/BUILD 1 -> RealTube 32.99.1 (versionCode 24891).
 # Set KS_PASS to the keystore password, or the signer will ask for it.
 set -euo pipefail
 SRC=${1:?official SmartTube APK}; KS=${2:?keystore}; ALIAS=${3:?key alias}
@@ -10,7 +11,9 @@ APKTOOL=$(realpath "${APKTOOL:-apktool.jar}"); SIGNER=$(realpath "${SIGNER:-uber
 java -jar "$APKTOOL" d -f "$SRC" -o "$WORK/app"
 cd "$WORK/app"
 patch -p1 < "$HERE/patches/AndroidManifest.diff"
-patch -p1 < "$HERE/patches/apktool.yml.diff"
+B=$(tr -d ' \r\n' < "$HERE/patches/BUILD")
+VC=$(sed -n 's/^  versionCode: *//p' apktool.yml); VN=$(sed -n 's/^  versionName: *//p' apktool.yml)
+sed -i "s/^  versionCode: .*/  versionCode: $((VC * 10 + B))/; s/^  versionName: .*/  versionName: $VN.$B/" apktool.yml
 patch -p1 < "$HERE/patches/code-hooks.diff"
 cp "$HERE"/patches/smali/*.smali smali_classes3/com/liskovsoft/smartyoutubetv2/common/utils/
 # app name in every language
