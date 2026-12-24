@@ -1,13 +1,23 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.2_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.2_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.97.2_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.2_arm64-v8a.apk"
+        ]
+    },
+    "32.99.2": {
+        "versionCode": 24892,
+        "changelog": [
+            "Based on SmartTube 32.99",
+            "'Not AI' button and a 'Recently hidden' screen to bring back channels hidden by mistake",
+            "Probably-AI videos get an 'AI?' tag (or are hidden, your choice)",
+            "New optional checks: video descriptions, viewer comments, mass-upload channels, background check of your feed",
+            "Never filters channels you subscribe to; mark single videos; optional Shorts filter"
         ]
     },
     "32.97.2": {

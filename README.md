@@ -12,13 +12,22 @@ Settings → General → **Hide content**:
 | Setting | What it does |
 |---|---|
 | Hide AI-generated content (keywords) | Hides videos whose title, description or channel name marks them as AI-made ("AI generated", "made with Sora/Veo", "#aiart", …) |
-| Hide channels on community AI lists | Downloads public lists of AI channels (refreshed every 12 hours) and hides those channels everywhere |
-| Check YouTube's AI label when a video plays | If YouTube labels the video "Altered or synthetic content", or its channel is on a list, the channel is blocked and the video skipped |
-| Unmark all channels you marked as AI | Clears your own marks (appears once you've marked a channel) |
+| Hide channels on community AI lists | Downloads public lists of confirmed AI channels (refreshed every 12 hours) and hides those channels everywhere |
+| Also catch channels that are probably AI | Adds the AiSList warn list and channels that several RealTube users reported |
+| Check YouTube's AI label and the description when a video plays | If YouTube labels the video "Altered or synthetic content", or the description says it was made with AI, the channel is hidden and the video skipped |
+| Check viewer comments when a video plays | Flags the channel if many top comments say the video is AI |
+| Flag unverified channels that upload many videos a day | Mass-upload channels (8+ a day) are flagged; verified channels such as news outlets are left alone |
+| Check home feed videos in the background | Checks feed videos for YouTube's AI label before you play them (at most 60 an hour) |
+| Hide "probably AI" videos instead of tagging them | Off by default: probable AI gets an **AI?** tag in its title instead of disappearing |
+| Hide Shorts from channels you don't follow | Optional |
+| Never filter channels I subscribe to | On by default; RealTube learns your subscriptions from the Subscriptions feed |
+| Recently hidden by RealTube | Shows what was hidden and why; pick a channel to bring it back |
 
 In any video's menu:
-- **Mark channel as AI (hide everywhere)** / **Unmark channel as AI**
-- **Report channel as AI** – one click: hides the channel on your device and sends it to the community list for review (no account needed)
+- **Report channel as AI** – one click: hides the channel and sends it to the community list for review (no account needed)
+- **Mark channel as AI** / **Mark only this video as AI**
+- **Not AI – always show this channel** – fixes a wrong hide on your device and tells the reviewers
+- **Why is this tagged "AI?"** – on tagged videos
 
 Also: separate app ID (`org.realtube.tv`) so it installs next to SmartTube, crash reporting and analytics turned off, in-app updates from this repository, and settings can be restored from SmartTube backups.
 
@@ -28,16 +37,17 @@ New AI channels appear every day, and no filter can catch them all on its own. R
 - **In the app:** open the video's menu and choose **Report channel as AI**. That's it — the channel disappears for you right away and goes to a reviewer.
 - **On GitHub:** open an issue with the **Report AI channel or video** form in [youtube-ai-channel-list](https://github.com/mytmoto/youtube-ai-channel-list/issues/new/choose). You can submit a channel, or just a single video you think is AI.
 
-Every report is reviewed by a person before anything is added. Channels that mainly publish AI-generated content are added to the list, and every RealTube user picks up the change automatically within 12 hours. If a channel was added by mistake, report that the same way and it will be reviewed again.
+Every report is reviewed by a person before anything is added. Channels that mainly publish AI-generated content are added to the list, and every RealTube user picks up the change automatically within 12 hours. If a channel was hidden by mistake, press **Not AI** in its menu: it shows again for you right away, and once a reviewer agrees it shows for everyone.
 
 ## Limits
-- No filter catches every AI video; YouTube doesn't mark them in video lists. Name matching against community lists can hide a few real channels with generic names (turn that switch off if so).
+- No filter catches every AI video; YouTube doesn't mark them in video lists. Name matching against community lists can hide a few real channels with generic names; use **Not AI** to bring them back.
+- The comment and upload checks are new; they only tag videos unless you choose to hide "probably AI" content.
 - Tested mainly on Nvidia Shield.
 
 ## Install
 Pick the APK for your device from [`download/`](download) (checksums in [SHA256SUMS.txt](download/SHA256SUMS.txt)):
-- **[RealTube_32.97.2_arm64-v8a.apk](download/RealTube_32.97.2_arm64-v8a.apk)**: Nvidia Shield and most newer devices
-- **[RealTube_32.97.2_armeabi-v7a.apk](download/RealTube_32.97.2_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
+- **[RealTube_32.99.2_arm64-v8a.apk](download/RealTube_32.99.2_arm64-v8a.apk)**: Nvidia Shield and most newer devices
+- **[RealTube_32.99.2_armeabi-v7a.apk](download/RealTube_32.99.2_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
 
 Install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install -r <file>.apk`.
 
@@ -46,13 +56,13 @@ Install it with a file manager (allow "Unknown sources" for it) or from a PC: `a
 ## Privacy
 RealTube has no analytics, no tracking and no crash reporting. Besides YouTube itself (as in SmartTube), it only connects to:
 - **raw.githubusercontent.com** – to download the community AI channel lists (at most every 12 hours) and to check for RealTube updates
-- **www.youtube.com** – to read a video's public page for YouTube's AI label, when "Check YouTube's AI label" is on
-- **ai-channel-list-relay.mytguy.workers.dev** – only when you press *Report channel as AI*: sends the channel ID, channel name, the video ID and a random install ID (used only to stop spam; it isn't linked to you or your Google account). The relay files the report as a public GitHub issue for review.
+- **www.youtube.com** – to read public pages when the matching checks are on: a video's page (AI label, description, top comments), a channel's Videos tab (upload pattern), and feed videos in the background
+- **ai-channel-list-relay.mytguy.workers.dev** – only when you press *Report channel as AI* or *Not AI*: sends the channel ID, channel name, the video ID and a random install ID (used only to stop spam; it isn't linked to you or your Google account). The relay files the report as a public GitHub issue for review.
 
-Your "Mark channel as AI" choices stay on your device.
+Your marks, "Not AI" choices and learned subscriptions stay on your device.
 
 ## Build it yourself
-RealTube is SmartTube 32.97 plus the changes in [`patches/`](patches). To rebuild from the official SmartTube APK, see [`build.sh`](build.sh) (needs Java, [apktool](https://github.com/iBotPeaches/Apktool) and [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer)).
+RealTube is SmartTube 32.99 plus small hooks in [`patches/`](patches) and the filter in [`src/java`](src/java). To rebuild from an official SmartTube APK, see [`build.sh`](build.sh) (needs a JDK, [apktool](https://github.com/iBotPeaches/Apktool), [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer) and `dx.jar` from the [dex2jar](https://github.com/pxb1988/dex2jar/releases) release's `lib/` folder). The version is SmartTube's plus [`patches/BUILD`](patches/BUILD), e.g. 32.99.2.
 Signing keys are never stored in this repository.
 
 ## Credits
