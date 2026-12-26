@@ -45,6 +45,7 @@ public class AiFilter implements OptionCallback {
     static final long LIST_MAX_AGE = 12L * 60 * 60 * 1000;
 
     // settings
+    static volatile boolean sWelcomeQueued;
     static volatile boolean sLoaded, sKeywords, sLists, sProbable, sHideProbable, sLabel, sComments, sUploads, sPrecheck, sShorts, sKeepSubs;
 
     // lists
@@ -99,14 +100,14 @@ public class AiFilter implements OptionCallback {
         if (sLoaded) return;
         SharedPreferences p = prefs();
         if (p == null) return;
-        sKeywords = p.getBoolean("hide_ai_content", false);
-        sLists = p.getBoolean("ai_lists", false);
-        sProbable = p.getBoolean("ai_warn", false);
+        sKeywords = p.getBoolean("hide_ai_content", true);
+        sLists = p.getBoolean("ai_lists", true);
+        sProbable = p.getBoolean("ai_warn", true);
         sHideProbable = p.getBoolean("ai_hide_probable", false);
-        sLabel = p.getBoolean("ai_label", false);
-        sComments = p.getBoolean("ai_comments", false);
-        sUploads = p.getBoolean("ai_uploads", false);
-        sPrecheck = p.getBoolean("ai_precheck", false);
+        sLabel = p.getBoolean("ai_label", true);
+        sComments = p.getBoolean("ai_comments", true);
+        sUploads = p.getBoolean("ai_uploads", true);
+        sPrecheck = p.getBoolean("ai_precheck", true);
         sShorts = p.getBoolean("ai_shorts", false);
         sKeepSubs = p.getBoolean("ai_keep_subs", true);
         sMarked = copy(p.getStringSet("marked", null));
@@ -180,6 +181,7 @@ public class AiFilter implements OptionCallback {
     public static boolean isAiContent(Video v, VideoGroup group) {
         try {
             if (v == null || v.isChapter) return false;
+            maybeWelcome();
             if (!isEnabled()) return false;
             int type = -1;
             if (group != null) {
@@ -790,6 +792,86 @@ public class AiFilter implements OptionCallback {
             }
             d.appendStringsCategory("Pick a channel to always show it", items);
             d.showDialog("Recently hidden by RealTube");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ===================== first-run welcome =====================
+
+    /** Once per install (and once after updating to this version): explain the filters and offer the main choices. */
+    static void maybeWelcome() {
+        if (sWelcomeQueued) return;
+        sWelcomeQueued = true;
+        SharedPreferences p = prefs();
+        if (p == null || p.getBoolean("welcome_shown", false)) return;
+        sMain.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                showWelcome();
+            }
+        }, 4000);
+    }
+
+    static void setAll(boolean on) {
+        sKeywords = sLists = sProbable = sLabel = sComments = sUploads = sPrecheck = on;
+        SharedPreferences p = prefs();
+        if (p != null) {
+            SharedPreferences.Editor e = p.edit();
+            for (String k : new String[]{"hide_ai_content", "ai_lists", "ai_warn", "ai_label", "ai_comments", "ai_uploads", "ai_precheck"})
+                e.putBoolean(k, on);
+            e.apply();
+        }
+        if (on) reloadLists(false);
+    }
+
+    static void showWelcome() {
+        try {
+            Context c = ctx();
+            SharedPreferences p = prefs();
+            if (c == null || p == null) return;
+            p.edit().putBoolean("welcome_shown", true).apply();
+            final AppDialogPresenter d = AppDialogPresenter.instance(c);
+            List<OptionItem> items = new ArrayList<OptionItem>();
+            items.add(UiOptionItem.from("\u2714 Use the recommended AI filters (on now)", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    setAll(true);
+                    toast("AI filters are on. Change them anytime: Settings \u2192 General \u2192 Hide content");
+                    d.closeDialog();
+                }
+            }));
+            items.add(UiOptionItem.from("Also hide Shorts from channels I don't follow", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    sShorts = true;
+                    saveBool("ai_shorts", true);
+                    toast("Shorts from channels you don't follow will be hidden");
+                }
+            }));
+            items.add(UiOptionItem.from("Hide \"probably AI\" videos instead of tagging them \"AI?\"", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    sHideProbable = true;
+                    saveBool("ai_hide_probable", true);
+                    toast("Probably-AI videos will be hidden instead of tagged");
+                }
+            }));
+            items.add(UiOptionItem.from("Turn the AI filters off", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    setAll(false);
+                    toast("AI filters are off. Turn them on anytime: Settings \u2192 General \u2192 Hide content");
+                    d.closeDialog();
+                }
+            }));
+            items.add(UiOptionItem.from("See an AI video? Video menu \u2192 \"Report channel as AI\". Hidden by mistake? \u2192 \"Not AI\"", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    d.closeDialog();
+                }
+            }));
+            d.appendStringsCategory("RealTube hides AI-generated videos", items);
+            d.showDialog("Welcome to RealTube");
         } catch (Throwable ignored) {
         }
     }
