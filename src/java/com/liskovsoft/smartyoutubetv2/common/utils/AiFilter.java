@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -17,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter;
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -46,7 +48,7 @@ public class AiFilter implements OptionCallback {
 
     // settings
     static volatile boolean sWelcomeQueued;
-    static volatile boolean sLoaded, sKeywords, sLists, sProbable, sHideProbable, sLabel, sComments, sUploads, sPrecheck, sShorts, sKeepSubs;
+    static volatile boolean sLoaded, sKeywords, sLists, sProbable, sHideProbable, sLabel, sComments, sUploads, sPrecheck, sShorts, sKeepSubs, sTellYouTube;
 
     // lists
     static volatile AiNet.ChannelSet sConfirmed = new AiNet.ChannelSet();
@@ -61,6 +63,9 @@ public class AiFilter implements OptionCallback {
     static volatile Set<String> sFlagged = new HashSet<String>();     // suspicious (comments / uploads) -> probable tier
     static volatile Set<String> sMarkedVideos = new HashSet<String>();
     static volatile Set<String> sSubs = new HashSet<String>();
+    static volatile Set<String> sTold = new HashSet<String>();         // channels already sent to YouTube as "Don't recommend"
+    static volatile long sToldWindow;
+    static volatile int sToldInWindow;
 
     // recently hidden: key -> "name\treason"
     static final LinkedHashMap<String, String> sRecent = new LinkedHashMap<String, String>();
@@ -110,6 +115,8 @@ public class AiFilter implements OptionCallback {
         sPrecheck = p.getBoolean("ai_precheck", true);
         sShorts = p.getBoolean("ai_shorts", false);
         sKeepSubs = p.getBoolean("ai_keep_subs", true);
+        sTellYouTube = p.getBoolean("ai_tell_youtube", true);
+        sTold = copy(p.getStringSet("told_youtube", null));
         sMarked = copy(p.getStringSet("marked", null));
         sNotAi = copy(p.getStringSet("not_ai", null));
         sAuto = copy(p.getStringSet("auto", null));
@@ -216,8 +223,10 @@ public class AiFilter implements OptionCallback {
                 tag(v);
                 return false;
             }
-            if (sShorts && !sub && (v.isShorts || isShortsGroup(group) || type == 15))
-                return hide(v, "a Short from a channel you don't follow");
+            if (sShorts && !sub && (v.isShorts || isShortsGroup(group) || type == 15)) {
+                hide(v, "a Short from a channel you don't follow");
+                return true;   // not AI, so don't tell YouTube anything
+            }
             if (sPrecheck && (type == 0 || type == 2 || type == 9 || type == 14 || type == 15 || type == 1)) queuePrecheck(v);
         } catch (Throwable ignored) {
         }
@@ -261,6 +270,7 @@ public class AiFilter implements OptionCallback {
     }
 
     static boolean hide(Video v, String reason) {
+        if (!reason.startsWith("a Short")) dontRecommend(v);
         String name = v.getAuthor();
         String key = v.channelId != null ? v.channelId : (name != null ? name : v.videoId);
         if (key != null) {
@@ -396,7 +406,8 @@ public class AiFilter implements OptionCallback {
             if (sLabel) {
                 strong = AiNet.youtubeLabel(page);
                 if (strong == null && AiNet.descriptionSaysAi(page)) strong = "the description says it was made with AI";
-                if (strong == null && sLists && sConfirmed.hasHandle(AiNet.ownerHandle(page))) strong = "on a community AI list";
+                if (strong == null && sLists && (sConfirmed.ids.contains(AiNet.ownerChannelId(page)) || sConfirmed.hasHandle(AiNet.ownerHandle(page))))
+                    strong = "on a community AI list";
             }
             if (strong != null) {
                 remember("auto", v, strong);
@@ -549,6 +560,7 @@ public class AiFilter implements OptionCallback {
                     @Override
                     public void onSelect(OptionItem item) {
                         markChannel(v, true);
+                        dontRecommend(v);
                         if (id == null) {
                             toast("Channel hidden. Couldn't send the report (channel ID unknown).");
                         } else {
@@ -566,6 +578,7 @@ public class AiFilter implements OptionCallback {
                 @Override
                 public void onSelect(OptionItem item) {
                     markChannel(v, !marked);
+                    if (!marked) dontRecommend(v);
                     toast(marked ? "Channel unmarked" : "Channel marked as AI and hidden");
                     if (!marked && cb != null) cb.onItemAction(v, 2);
                     dialog.closeDialog();
@@ -701,6 +714,7 @@ public class AiFilter implements OptionCallback {
             addToggle(list, "Hide \"probably AI\" videos instead of tagging them \"AI?\"", "ai_hide_probable", sHideProbable);
             addToggle(list, "Hide Shorts from channels you don't follow", "ai_shorts", sShorts);
             addToggle(list, "Never filter channels I subscribe to", "ai_keep_subs", sKeepSubs);
+            addToggle(list, "Tell YouTube \"Don't recommend channel\" for channels RealTube hides (cleans up your recommendations)", "ai_tell_youtube", sTellYouTube);
             int recent;
             synchronized (sRecent) {
                 recent = sRecent.size();
@@ -756,6 +770,7 @@ public class AiFilter implements OptionCallback {
         else if ("ai_hide_probable".equals(mKey)) sHideProbable = on;
         else if ("ai_shorts".equals(mKey)) sShorts = on;
         else if ("ai_keep_subs".equals(mKey)) sKeepSubs = on;
+        else if ("ai_tell_youtube".equals(mKey)) sTellYouTube = on;
         saveBool(mKey, on);
         if (("ai_lists".equals(mKey) || "ai_warn".equals(mKey)) && on) reloadLists(false);
     }
@@ -872,6 +887,50 @@ public class AiFilter implements OptionCallback {
             }));
             d.appendStringsCategory("RealTube hides AI-generated videos", items);
             d.showDialog("Welcome to RealTube");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ===================== train YouTube =====================
+
+    /**
+     * Sends YouTube's own "Don't recommend channel" feedback for a hidden AI channel, so the recommendations
+     * themselves get cleaner over time. Once per channel, at most 30 an hour, only when YouTube gave us a token
+     * (signed in, home/recommendation rows).
+     */
+    static void dontRecommend(Video v) {
+        try {
+            if (!sTellYouTube || v == null) return;
+            MediaItem mi = v.mediaItem;
+            if (mi == null) return;
+            final String token = mi.getFeedbackToken2();
+            if (token == null || token.length() == 0) return;
+            String key = v.channelId != null ? v.channelId : v.getAuthor();
+            if (key == null) return;
+            synchronized (AiFilter.class) {
+                if (sTold.contains(key)) return;
+                long now = System.currentTimeMillis();
+                if (now - sToldWindow > 60L * 60 * 1000) {
+                    sToldWindow = now;
+                    sToldInWindow = 0;
+                }
+                if (sToldInWindow >= 30) return;
+                sToldInWindow++;
+                Set<String> s = new HashSet<String>(sTold);
+                if (s.size() > 20000) s.clear();
+                s.add(key);
+                sTold = s;
+                saveSet("told_youtube", s);
+            }
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        YouTubeServiceManager.instance().getMediaItemService().markAsNotInterested(token);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }).start();
         } catch (Throwable ignored) {
         }
     }

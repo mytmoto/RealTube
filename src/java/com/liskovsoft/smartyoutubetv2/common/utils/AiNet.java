@@ -24,11 +24,11 @@ public final class AiNet {
     public static final String RELAY = "https://ai-channel-list-relay.mytguy.workers.dev/report";
     static final String RAW = "https://raw.githubusercontent.com/";
     public static final String[] CONFIRMED_LISTS = {
-            RAW + "Override92/AiSList/main/AiSList/aislist_blocklist.txt",
+            RAW + "Override92/AiSList/main/AiSList/aislist_blocklist_channelids.txt",
             RAW + "mytmoto/youtube-ai-channel-list/main/list.txt",
             RAW + "NikoboiNFTB/DeSlop/refs/heads/main/block/list.txt"};
     public static final String[] PROBABLE_LISTS = {
-            RAW + "Override92/AiSList/main/AiSList/aislist_warnlist.txt",
+            RAW + "Override92/AiSList/main/AiSList/aislist_warnlist_channelids.txt",
             RAW + "mytmoto/youtube-ai-channel-list/main/probable.txt"};
     public static final String[] ALLOW_LISTS = {
             RAW + "mytmoto/youtube-ai-channel-list/main/allow.txt"};
