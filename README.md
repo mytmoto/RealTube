@@ -16,10 +16,11 @@ Settings → General → **Hide content**. The first time you open RealTube, a w
 | ✔ Also catch channels that are probably AI | Adds the AiSList warn list and channels that several RealTube users reported |
 | ✔ Check YouTube's AI label and the description when a video plays | If YouTube labels the video "Altered or synthetic content", or the description says it was made with AI, the channel is hidden and the video skipped |
 | ✔ Check viewer comments when a video plays | Flags the channel if many top comments say the video is AI |
-| ✔ Flag unverified channels that upload many videos a day | Mass-upload channels (8+ a day) are flagged; verified channels such as news outlets are left alone |
+| ✔ Flag new or mass-uploading channels | Reads the channel's small RSS feed (creation date and last 15 uploads) and tags channels that post 6+ videos a day, or are under a year old and post 3+ a day; verified channels are skipped |
 | Check home feed videos in the background | Checks feed videos for YouTube's AI label before you play them (at most 20 an hour; off by default because slower devices may stutter) |
 | Hide "probably AI" videos instead of tagging them | Off by default: probable AI gets an **AI?** tag in its title instead of disappearing |
 | Hide Shorts from channels you don't follow | Optional |
+| Help find new AI channels | Off by default. Sends the IDs of channels that are on no list to RealTube's AI checker (no account or viewing data, at most 150 a day). The checker reads the channel's public feed and asks an AI model whether it looks like an AI content farm; channels it flags are tagged for every RealTube user |
 | ✔ Tell YouTube "Don't recommend channel" for channels RealTube hides | Sends YouTube's own feedback (once per channel, at most 30 an hour, only when signed in) so your recommendations get cleaner over time. You can clear it in YouTube's history settings. |
 | ✔ Never filter channels I subscribe to | RealTube learns your subscriptions from the Subscriptions feed |
 | Recently hidden by RealTube | Shows what was hidden and why; pick a channel to bring it back |
@@ -47,8 +48,8 @@ Every report is reviewed by a person before anything is added. Channels that mai
 
 ## Install
 Pick the APK for your device from [`download/`](download) (checksums in [SHA256SUMS.txt](download/SHA256SUMS.txt)):
-- **[RealTube_32.99.5_arm64-v8a.apk](download/RealTube_32.99.5_arm64-v8a.apk)**: Nvidia Shield and most newer devices
-- **[RealTube_32.99.5_armeabi-v7a.apk](download/RealTube_32.99.5_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
+- **[RealTube_32.99.6_arm64-v8a.apk](download/RealTube_32.99.6_arm64-v8a.apk)**: Nvidia Shield and most newer devices
+- **[RealTube_32.99.6_armeabi-v7a.apk](download/RealTube_32.99.6_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
 
 Install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install -r <file>.apk`.
 
@@ -57,8 +58,8 @@ Install it with a file manager (allow "Unknown sources" for it) or from a PC: `a
 ## Privacy
 RealTube has no analytics, no tracking and no crash reporting. Besides YouTube itself (as in SmartTube), it only connects to:
 - **raw.githubusercontent.com** – to download the community AI channel lists (at most every 12 hours) and to check for RealTube updates
-- **www.youtube.com** – to read public pages when the matching checks are on: a video's page (AI label, description, top comments), a channel's Videos tab (upload pattern), and feed videos in the background
-- **ai-channel-list-relay.mytguy.workers.dev** – only when you press *Report channel as AI* or *Not AI*: sends the channel ID, channel name, the video ID and a random install ID (used only to stop spam; it isn't linked to you or your Google account). The relay files the report as a public GitHub issue for review.
+- **www.youtube.com** – to read public pages when the matching checks are on: a channel's RSS feed (age and upload rate), a video's page (AI label, description, top comments), a channel's Videos tab (upload pattern), and feed videos in the background
+- **ai-channel-list-relay.mytguy.workers.dev** – only when you press *Report channel as AI* or *Not AI*, or (if you turned on *Help find new AI channels*) to ask the AI checker about a channel ID. Reports send the channel ID, channel name, the video ID and a random install ID (used only to stop spam; it isn't linked to you or your Google account). The relay files the report as a public GitHub issue for review.
 
 Your marks, "Not AI" choices and learned subscriptions stay on your device.
 

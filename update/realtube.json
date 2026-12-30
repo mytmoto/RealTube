@@ -1,13 +1,21 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_arm64-v8a.apk"
+        ]
+    },
+    "32.99.6": {
+        "versionCode": 24896,
+        "changelog": [
+            "New channel check: tags new channels that upload many videos a day (uses YouTube's small channel feed, light on your device)",
+            "New opt-in 'Help find new AI channels': unknown channels are checked by RealTube's AI checker, and channels it flags are tagged for everyone",
+            "Downloads the AI checker's 'probably AI' list"
         ]
     },
     "32.99.5": {
