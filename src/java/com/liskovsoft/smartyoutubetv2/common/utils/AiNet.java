@@ -29,7 +29,9 @@ public final class AiNet {
             RAW + "NikoboiNFTB/DeSlop/refs/heads/main/block/list.txt"};
     public static final String[] PROBABLE_LISTS = {
             RAW + "Override92/AiSList/main/AiSList/aislist_warnlist_channelids.txt",
-            RAW + "mytmoto/youtube-ai-channel-list/main/probable.txt"};
+            RAW + "mytmoto/youtube-ai-channel-list/main/probable.txt",
+            "https://ai-channel-list-relay.mytguy.workers.dev/probable.txt"};
+    public static final String SCORE = "https://ai-channel-list-relay.mytguy.workers.dev/score";
     public static final String[] ALLOW_LISTS = {
             RAW + "mytmoto/youtube-ai-channel-list/main/allow.txt"};
 
@@ -363,5 +365,90 @@ public final class AiNet {
 
     public static String channelVideosUrl(String channelId) {
         return "https://www.youtube.com/channel/" + channelId + "/videos?hl=en&gl=US";
+    }
+
+    // ---------- channel RSS feed (small: creation date + last 15 uploads) ----------
+
+    /** What a channel's RSS feed tells us. ageDays / perDay are -1 when unknown. */
+    public static final class Feed {
+        public String name;
+        public int ageDays = -1;
+        public double perDay = -1;
+        public int entries;
+    }
+
+    static long isoTime(String s) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            return f.parse(s.substring(0, 19)).getTime();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    public static Feed parseFeed(String x, long now) {
+        if (x == null || !x.contains("<feed")) return null;
+        Feed f = new Feed();
+        int firstEntry = x.indexOf("<entry>");
+        String head = firstEntry > 0 ? x.substring(0, firstEntry) : x;
+        String t = between(head, "<title>", "</title>", 0);
+        if (t != null) f.name = t.trim();
+        String created = between(head, "<published>", "</published>", 0);
+        if (created != null) {
+            long c = isoTime(created);
+            if (c > 0) f.ageDays = (int) ((now - c) / 86400000L);
+        }
+        List<Long> times = new ArrayList<Long>();
+        int i = firstEntry;
+        while (i >= 0) {
+            String p = between(x, "<published>", "</published>", i);
+            if (p == null) break;
+            long tt = isoTime(p);
+            if (tt > 0) times.add(tt);
+            i = x.indexOf("<entry>", i + 7);
+        }
+        f.entries = times.size();
+        if (times.size() >= 5) {
+            long newest = Long.MIN_VALUE, oldest = Long.MAX_VALUE;
+            for (long tt : times) {
+                newest = Math.max(newest, tt);
+                oldest = Math.min(oldest, tt);
+            }
+            double spanDays = Math.max((newest - oldest) / 86400000.0, 0.25);
+            f.perDay = (times.size() - 1) / spanDays;
+        }
+        return f;
+    }
+
+    public static Feed channelFeed(String channelId) {
+        try {
+            return parseFeed(get("https://www.youtube.com/feeds/videos.xml?channel_id=" + channelId), System.currentTimeMillis());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** New or mass-uploading channel: the reason, or null. */
+    public static String massUpload(Feed f) {
+        if (f == null || f.perDay < 0) return null;
+        String rate = f.perDay >= 10 ? String.valueOf((int) f.perDay) : String.format(java.util.Locale.US, "%.1f", f.perDay);
+        if (f.perDay >= 6) return "uploads about " + rate + " videos a day";
+        if (f.ageDays >= 0 && f.ageDays < 365 && f.perDay >= 3) return "new channel (" + f.ageDays + " days old) uploading " + rate + " videos a day";
+        if (f.ageDays >= 0 && f.ageDays < 120 && f.perDay >= 1.5) return "brand-new channel (" + f.ageDays + " days old) uploading " + rate + " videos a day";
+        return null;
+    }
+
+    /** Asks RealTube's AI checker about a channel. Returns {score, reason} or null. */
+    public static String[] askChecker(String channelId, String device) {
+        try {
+            String r = post(SCORE, "{\"channelId\":" + json(channelId) + ",\"device\":" + json(device) + "}", "RealTube");
+            Matcher m = Pattern.compile("\"score\":(\\d+)").matcher(r);
+            if (!m.find()) return null;
+            String reason = between(r, "\"reason\":\"", "\"", 0);
+            return new String[]{m.group(1), reason == null ? "" : reason};
+        } catch (Throwable t) {
+            return null;
+        }
     }
 }

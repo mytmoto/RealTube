@@ -52,7 +52,7 @@ public class AiFilter implements OptionCallback {
 
     // settings
     static volatile boolean sWelcomeQueued;
-    static volatile boolean sLoaded, sKeywords, sLists, sProbable, sHideProbable, sLabel, sComments, sUploads, sPrecheck, sShorts, sKeepSubs, sTellYouTube;
+    static volatile boolean sLoaded, sKeywords, sLists, sProbable, sHideProbable, sLabel, sComments, sUploads, sPrecheck, sShorts, sKeepSubs, sTellYouTube, sShare;
 
     // lists
     static volatile AiNet.ChannelSet sConfirmed = new AiNet.ChannelSet();
@@ -67,7 +67,10 @@ public class AiFilter implements OptionCallback {
     static volatile Set<String> sFlagged = new HashSet<String>();     // suspicious (comments / uploads) -> probable tier
     static volatile Set<String> sMarkedVideos = new HashSet<String>();
     static volatile Set<String> sSubs = new HashSet<String>();
-    static volatile Set<String> sTold = new HashSet<String>();         // channels already sent to YouTube as "Don't recommend"
+    static volatile Set<String> sTold = new HashSet<String>();
+    static volatile Set<String> sAsked = new HashSet<String>();        // channels already sent to the AI checker
+    static final LinkedBlockingDeque<Video> sScoreQueue = new LinkedBlockingDeque<Video>(200);
+    static volatile boolean sScoreWorker;         // channels already sent to YouTube as "Don't recommend"
     static final Object TOLD_LOCK = new Object();
     static volatile long sToldWindow;
     static volatile int sToldInWindow;
@@ -167,6 +170,8 @@ public class AiFilter implements OptionCallback {
         sShorts = p.getBoolean("ai_shorts", false);
         sKeepSubs = p.getBoolean("ai_keep_subs", true);
         sTellYouTube = p.getBoolean("ai_tell_youtube", true);
+        sShare = p.getBoolean("ai_share", false);
+        sAsked = copy(p.getStringSet("asked_checker", null));
         sTold = copy(p.getStringSet("told_youtube", null));
         sMarked = copy(p.getStringSet("marked", null));
         sNotAi = copy(p.getStringSet("not_ai", null));
@@ -308,6 +313,7 @@ public class AiFilter implements OptionCallback {
                 return true;   // not AI, so don't tell YouTube anything
             }
             if (sPrecheck && (type == 0 || type == 2 || type == 9 || type == 14 || type == 15 || type == 1)) queuePrecheck(v);
+            if (sShare && !sub && id != null && !sAsked.contains(id)) queueChecker(v);
         } catch (Throwable ignored) {
         }
         return false;
@@ -508,8 +514,7 @@ public class AiFilter implements OptionCallback {
                 if (AiNet.commentsSayAi(n, comments.size())) soft = n + " viewer comments say it's AI";
             }
             if (soft == null && sUploads && v.channelId != null && !AiNet.ownerVerified(page) && shouldCheckChannel(v.channelId)) {
-                int n = AiNet.uploadsLastDay(AiNet.get(AiNet.channelVideosUrl(v.channelId)));
-                if (n >= 8) soft = "uploads " + n + "+ videos a day";
+                soft = AiNet.massUpload(AiNet.channelFeed(v.channelId));   // small RSS feed, not the big channel page
             }
             if (soft != null) {
                 remember("flagged", v, soft);
@@ -807,10 +812,11 @@ public class AiFilter implements OptionCallback {
             addToggle(list, "Also catch channels that are probably AI (AiSList warn list + channels several RealTube users reported)", "ai_warn", sProbable);
             addToggle(list, "Check YouTube's AI label and the description when a video plays (skip and block channel)", "ai_label", sLabel);
             addToggle(list, "Check viewer comments when a video plays (flags the channel if many say it's AI)", "ai_comments", sComments);
-            addToggle(list, "Flag unverified channels that upload many videos a day", "ai_uploads", sUploads);
+            addToggle(list, "Flag new or mass-uploading channels (channel age and upload rate)", "ai_uploads", sUploads);
             addToggle(list, "Check home feed videos in the background (slower devices may stutter)", "ai_precheck", sPrecheck);
             addToggle(list, "Hide \"probably AI\" videos instead of tagging them \"AI?\"", "ai_hide_probable", sHideProbable);
             addToggle(list, "Hide Shorts from channels you don't follow", "ai_shorts", sShorts);
+            addToggle(list, "Help find new AI channels: send IDs of channels that are on no list to RealTube's AI checker (no account or viewing data)", "ai_share", sShare);
             addToggle(list, "Never filter channels I subscribe to", "ai_keep_subs", sKeepSubs);
             addToggle(list, "Tell YouTube \"Don't recommend channel\" for channels RealTube hides (cleans up your recommendations)", "ai_tell_youtube", sTellYouTube);
             int recent;
@@ -869,6 +875,7 @@ public class AiFilter implements OptionCallback {
         else if ("ai_shorts".equals(mKey)) sShorts = on;
         else if ("ai_keep_subs".equals(mKey)) sKeepSubs = on;
         else if ("ai_tell_youtube".equals(mKey)) sTellYouTube = on;
+        else if ("ai_share".equals(mKey)) sShare = on;
         saveBool(mKey, on);
         if (("ai_lists".equals(mKey) || "ai_warn".equals(mKey)) && on) reloadLists(false);
     }
@@ -972,6 +979,14 @@ public class AiFilter implements OptionCallback {
                     toast("Probably-AI videos will be hidden instead of tagged");
                 }
             }));
+            items.add(UiOptionItem.from("Help find new AI channels (shares channel IDs only, no account data)", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    sShare = true;
+                    saveBool("ai_share", true);
+                    toast("Thanks! Unknown channels will be checked by RealTube's AI checker");
+                }
+            }));
             items.add(UiOptionItem.from("Turn the AI filters off", new OptionCallback() {
                 @Override
                 public void onSelect(OptionItem item) {
@@ -1035,5 +1050,55 @@ public class AiFilter implements OptionCallback {
             });
         } catch (Throwable ignored) {
         }
+    }
+
+    // ===================== shared AI checker (opt-in) =====================
+
+    /** Sends a channel that's on no list to RealTube's AI checker (one every 8 s, at most 150 a day). */
+    static void queueChecker(Video v) {
+        synchronized (TOLD_LOCK) {
+            if (sAsked.contains(v.channelId)) return;
+            Set<String> s = new HashSet<String>(sAsked);
+            if (s.size() > 5000) s.clear();
+            s.add(v.channelId);
+            sAsked = s;
+        }
+        if (!sScoreQueue.offerLast(v)) return;
+        startScoreWorker();
+    }
+
+    static synchronized void startScoreWorker() {
+        if (sScoreWorker) return;
+        sScoreWorker = true;
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String day = "";
+                int today = 0;
+                while (true) {
+                    try {
+                        Video v = sScoreQueue.takeFirst();
+                        String d = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+                        if (!d.equals(day)) {
+                            day = d;
+                            today = 0;
+                        }
+                        if (!sShare || today >= 150) continue;
+                        today++;
+                        saveSet("asked_checker", sAsked);
+                        String[] r = AiNet.askChecker(v.channelId, deviceId());
+                        if (r != null && Integer.parseInt(r[0]) >= 80 && !isAllowed(v.channelId, v.getAuthor()))
+                            remember("flagged", v, "RealTube's AI checker: " + (r[1].length() > 0 ? r[1] : "looks like an AI channel"));
+                        Thread.sleep(8000);
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }, "RealTube-checker");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 }
