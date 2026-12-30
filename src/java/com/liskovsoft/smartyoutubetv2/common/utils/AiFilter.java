@@ -33,6 +33,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 
 /**
  * RealTube: hides (or tags) AI-generated YouTube content.
@@ -64,6 +68,7 @@ public class AiFilter implements OptionCallback {
     static volatile Set<String> sMarkedVideos = new HashSet<String>();
     static volatile Set<String> sSubs = new HashSet<String>();
     static volatile Set<String> sTold = new HashSet<String>();         // channels already sent to YouTube as "Don't recommend"
+    static final Object TOLD_LOCK = new Object();
     static volatile long sToldWindow;
     static volatile int sToldInWindow;
 
@@ -79,6 +84,45 @@ public class AiFilter implements OptionCallback {
     static final LinkedBlockingDeque<Video> sQueue = new LinkedBlockingDeque<Video>(40);
     static volatile boolean sWorkerStarted;
     static final Handler sMain = new Handler(Looper.getMainLooper());
+
+    // one low-priority background thread for all network and list work, so the UI never competes with it
+    static final ScheduledExecutorService sBg = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "RealTube-AI");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        }
+    });
+
+    static void bg(Runnable r) {
+        try {
+            sBg.execute(r);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static void bgLater(Runnable r, long ms) {
+        try {
+            sBg.schedule(r, ms, TimeUnit.MILLISECONDS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // verdict cache: videoId -> {generation, verdict}; generation changes whenever settings, lists or marks change
+    static volatile int sGen;
+    static final int V_SHOW = 0, V_HIDE = 1, V_TAG = 2;
+    static final LinkedHashMap<String, int[]> sVerdicts = new LinkedHashMap<String, int[]>(512, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, int[]> e) {
+            return size() > 5000;
+        }
+    };
+
+    static void changed() {
+        sGen++;
+    }
 
     private final String mKey;
 
@@ -101,7 +145,11 @@ public class AiFilter implements OptionCallback {
         return s == null ? new HashSet<String>() : new HashSet<String>(s);
     }
 
-    static synchronized void load() {
+    static void load() {
+        if (!sLoaded) loadSlow();
+    }
+
+    static synchronized void loadSlow() {
         if (sLoaded) return;
         SharedPreferences p = prefs();
         if (p == null) return;
@@ -112,7 +160,10 @@ public class AiFilter implements OptionCallback {
         sLabel = p.getBoolean("ai_label", true);
         sComments = p.getBoolean("ai_comments", true);
         sUploads = p.getBoolean("ai_uploads", true);
-        sPrecheck = p.getBoolean("ai_precheck", true);
+        if (!p.getBoolean("perf_v4", false)) {        // 32.99.4: background feed check off (too heavy for TV boxes)
+            p.edit().putBoolean("ai_precheck", false).putBoolean("perf_v4", true).apply();
+        }
+        sPrecheck = p.getBoolean("ai_precheck", false);
         sShorts = p.getBoolean("ai_shorts", false);
         sKeepSubs = p.getBoolean("ai_keep_subs", true);
         sTellYouTube = p.getBoolean("ai_tell_youtube", true);
@@ -135,11 +186,13 @@ public class AiFilter implements OptionCallback {
     }
 
     static void saveSet(String key, Set<String> value) {
+        if (!"told_youtube".equals(key) && !"subs".equals(key)) changed();
         SharedPreferences p = prefs();
         if (p != null) p.edit().putStringSet(key, new HashSet<String>(value)).apply();
     }
 
     static void saveBool(String key, boolean value) {
+        changed();
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(key, value).apply();
     }
@@ -184,12 +237,39 @@ public class AiFilter implements OptionCallback {
         return isAiContent(v, null);
     }
 
-    /** Called for every video added to a row. True = hide it. May tag the title instead of hiding. */
+    /** Called for every video added to a row. True = hide it. May tag the title instead of hiding. Cached per video. */
     public static boolean isAiContent(Video v, VideoGroup group) {
         try {
             if (v == null || v.isChapter) return false;
             maybeWelcome();
             if (!isEnabled()) return false;
+            String vid = v.videoId;
+            if (vid != null) {
+                int[] c;
+                synchronized (sVerdicts) {
+                    c = sVerdicts.get(vid);
+                }
+                if (c != null && c[0] == sGen) {
+                    if (c[1] == V_TAG) tag(v);
+                    return c[1] == V_HIDE;
+                }
+            }
+            int gen = sGen;
+            boolean hidden = decide(v, group);
+            if (vid != null) {
+                int verdict = hidden ? V_HIDE : (v.title != null && v.title.startsWith(TAG) ? V_TAG : V_SHOW);
+                synchronized (sVerdicts) {
+                    sVerdicts.put(vid, new int[]{gen, verdict});
+                }
+            }
+            return hidden;
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    static boolean decide(Video v, VideoGroup group) {
+        try {
             int type = -1;
             if (group != null) {
                 try {
@@ -251,6 +331,7 @@ public class AiFilter implements OptionCallback {
         s.add(id);
         sSubs = s;
         saveSet("subs", s);
+        changed();
     }
 
     static boolean keywordMatch(Video v) {
@@ -288,7 +369,12 @@ public class AiFilter implements OptionCallback {
             long now = System.currentTimeMillis();
             if (now - sRecentSavedAt > 30000) {
                 sRecentSavedAt = now;
-                saveRecent();
+                bg(new Runnable() {
+                    @Override
+                    public void run() {
+                        saveRecent();
+                    }
+                });
             }
         }
         return true;
@@ -305,15 +391,15 @@ public class AiFilter implements OptionCallback {
 
     // ===================== lists =====================
 
-    static synchronized void ensureLists() {
+    static void ensureLists() {
         if (sListsStarted) return;
         sListsStarted = true;
-        new Thread(new Runnable() {
+        bg(new Runnable() {
             @Override
             public void run() {
                 loadLists();
             }
-        }).start();
+        });
     }
 
     static File cache(String name) {
@@ -362,6 +448,7 @@ public class AiFilter implements OptionCallback {
             if (sProbable) sProbableSet = loadTier("ai_probable.txt", AiNet.PROBABLE_LISTS);
         } catch (Throwable ignored) {
         }
+        changed();
     }
 
     /** Re-reads lists after a setting changes (forces a download when asked). */
@@ -387,12 +474,12 @@ public class AiFilter implements OptionCallback {
             sLastChecked = v.videoId;
             if (isAllowed(v.channelId, v.getAuthor())) return;
             if (sKeepSubs && (v.isSubscribed || (v.channelId != null && sSubs.contains(v.channelId)))) return;
-            new Thread(new Runnable() {
+            bgLater(new Runnable() {
                 @Override
                 public void run() {
-                    checkPlaying(v);
+                    if (stillPlaying(v)) checkPlaying(v);
                 }
-            }).start();
+            }, 10000);   // let playback settle first
         } catch (Throwable ignored) {
         }
     }
@@ -429,6 +516,17 @@ public class AiFilter implements OptionCallback {
                 onMain(v, soft, sHideProbable);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean stillPlaying(Video v) {
+        try {
+            Context c = ctx();
+            if (c == null) return false;
+            Video now = PlaybackPresenter.instance(c).getVideo();
+            return now != null && v.videoId != null && v.videoId.equals(now.videoId);
+        } catch (Throwable t) {
+            return true;
         }
     }
 
@@ -512,7 +610,7 @@ public class AiFilter implements OptionCallback {
                             windowStart = now;
                             inWindow = 0;
                         }
-                        if (inWindow >= 60) {        // at most 60 background checks an hour
+                        if (inWindow >= 20) {        // at most 20 background checks an hour
                             Thread.sleep(60L * 60 * 1000 - (now - windowStart));
                             continue;
                         }
@@ -522,7 +620,7 @@ public class AiFilter implements OptionCallback {
                         String reason = AiNet.youtubeLabel(page);
                         if (reason == null && AiNet.descriptionSaysAi(page)) reason = "the description says it was made with AI";
                         if (reason != null) remember("auto", v, reason + " (found in the background)");
-                        Thread.sleep(4000);
+                        Thread.sleep(30000);
                     } catch (InterruptedException e) {
                         return;
                     } catch (Throwable ignored) {
@@ -668,12 +766,12 @@ public class AiFilter implements OptionCallback {
 
     static void send(final String type, final Video v) {
         final String id = v.channelId, name = v.getAuthor(), vid = v.videoId;
-        new Thread(new Runnable() {
+        bg(new Runnable() {
             @Override
             public void run() {
                 AiNet.sendToRelay(type, id, name, vid, deviceId());
             }
-        }).start();
+        });
     }
 
     public static String deviceId() {
@@ -710,7 +808,7 @@ public class AiFilter implements OptionCallback {
             addToggle(list, "Check YouTube's AI label and the description when a video plays (skip and block channel)", "ai_label", sLabel);
             addToggle(list, "Check viewer comments when a video plays (flags the channel if many say it's AI)", "ai_comments", sComments);
             addToggle(list, "Flag unverified channels that upload many videos a day", "ai_uploads", sUploads);
-            addToggle(list, "Check home feed videos in the background before you play them", "ai_precheck", sPrecheck);
+            addToggle(list, "Check home feed videos in the background (slower devices may stutter)", "ai_precheck", sPrecheck);
             addToggle(list, "Hide \"probably AI\" videos instead of tagging them \"AI?\"", "ai_hide_probable", sHideProbable);
             addToggle(list, "Hide Shorts from channels you don't follow", "ai_shorts", sShorts);
             addToggle(list, "Never filter channels I subscribe to", "ai_keep_subs", sKeepSubs);
@@ -828,14 +926,17 @@ public class AiFilter implements OptionCallback {
     }
 
     static void setAll(boolean on) {
-        sKeywords = sLists = sProbable = sLabel = sComments = sUploads = sPrecheck = on;
+        sKeywords = sLists = sProbable = sLabel = sComments = sUploads = on;
+        if (!on) sPrecheck = false;
         SharedPreferences p = prefs();
         if (p != null) {
             SharedPreferences.Editor e = p.edit();
-            for (String k : new String[]{"hide_ai_content", "ai_lists", "ai_warn", "ai_label", "ai_comments", "ai_uploads", "ai_precheck"})
+            for (String k : new String[]{"hide_ai_content", "ai_lists", "ai_warn", "ai_label", "ai_comments", "ai_uploads"})
                 e.putBoolean(k, on);
+            if (!on) e.putBoolean("ai_precheck", false);
             e.apply();
         }
+        changed();
         if (on) reloadLists(false);
     }
 
@@ -907,7 +1008,7 @@ public class AiFilter implements OptionCallback {
             if (token == null || token.length() == 0) return;
             String key = v.channelId != null ? v.channelId : v.getAuthor();
             if (key == null) return;
-            synchronized (AiFilter.class) {
+            synchronized (TOLD_LOCK) {
                 if (sTold.contains(key)) return;
                 long now = System.currentTimeMillis();
                 if (now - sToldWindow > 60L * 60 * 1000) {
@@ -922,15 +1023,16 @@ public class AiFilter implements OptionCallback {
                 sTold = s;
                 saveSet("told_youtube", s);
             }
-            new Thread(new Runnable() {
+            bg(new Runnable() {
                 @Override
                 public void run() {
                     try {
                         YouTubeServiceManager.instance().getMediaItemService().markAsNotInterested(token);
+                        Thread.sleep(2000);
                     } catch (Throwable ignored) {
                     }
                 }
-            }).start();
+            });
         } catch (Throwable ignored) {
         }
     }

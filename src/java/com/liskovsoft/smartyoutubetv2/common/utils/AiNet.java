@@ -134,8 +134,12 @@ public final class AiNet {
     /** Lowercase letters and digits only; null when too short to match safely. */
     public static String loose(String s) {
         if (s == null) return null;
-        String k = s.toLowerCase().replaceAll("[^\\p{L}\\p{N}]", "");
-        return k.length() < 6 ? null : k;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isLetterOrDigit(c)) b.append(Character.toLowerCase(c));
+        }
+        return b.length() < 6 ? null : b.toString();
     }
 
     public static void parseInto(String text, ChannelSet into) {
@@ -143,6 +147,10 @@ public final class AiNet {
         for (String line : text.split("\n")) {
             line = line.trim();
             if (line.length() == 0 || line.charAt(0) == '#' || line.charAt(0) == '!') continue;
+            if (line.length() == 24 && line.startsWith("UC")) {   // plain channel-ID line (most of the big lists)
+                into.ids.add(line);
+                continue;
+            }
             Matcher m = ID.matcher(line);
             if (m.find()) into.ids.add(m.group());
             m = HANDLE.matcher(line);
@@ -232,9 +240,11 @@ public final class AiNet {
         }
     }
 
+    static final Pattern OWNER_ID = Pattern.compile("\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"");
+
     public static String ownerChannelId(String page) {
         if (page == null) return null;
-        Matcher m = Pattern.compile("\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"").matcher(page);
+        Matcher m = OWNER_ID.matcher(page);
         return m.find() ? m.group(1) : null;
     }
 
