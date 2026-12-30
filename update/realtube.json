@@ -1,13 +1,22 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.3_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.3_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.3_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.5_arm64-v8a.apk"
+        ]
+    },
+    "32.99.5": {
+        "versionCode": 24895,
+        "changelog": [
+            "Much better AI blocking: now matches all ~93,000 channels on AiSList by channel ID",
+            "Tells YouTube \"Don't recommend channel\" for channels RealTube hides, so your recommendations get cleaner over time (can be turned off)",
+            "Smoother: filtering work is cached and all background checks run at low priority",
+            "The background check of your home feed is now off by default (it could make slower devices stutter)"
         ]
     },
     "32.99.3": {
