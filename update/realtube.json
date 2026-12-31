@@ -13,8 +13,8 @@
     "32.99.8": {
         "versionCode": 24898,
         "changelog": [
-            "Phones and tablets: fixed the video grid sliding off screen and leaving a blank page while scrolling",
-            "The side menu now only animates after you lift your finger; open it with Back (button or edge swipe) as before"
+            "Phones and tablets: one swipe now scrolls one way only, so the video grid can no longer slide sideways off the screen",
+            "The side menu only animates after you lift your finger; open it with Back (button or edge swipe) as before"
         ]
     },
     "32.99.7": {
