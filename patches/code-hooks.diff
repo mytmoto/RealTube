@@ -162,3 +162,32 @@
 +        <item>https://raw.githubusercontent.com/mytmoto/realtube/main/update/realtube.json</item>
      </string-array>
  </resources>
+--- dec_orig/smali_classes3/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.smali	2026-12-31 00:32:12.915613441 +0000
++++ dec4/smali_classes3/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.smali	2026-12-31 00:32:13.402782157 +0000
+@@ -1164,6 +1164,8 @@
+     .line 466
+     invoke-super {p0}, Landroidx/leanback/app/BrowseSupportFragment;->onResume()V
+ 
++    invoke-static {p0}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchNav;->attach(Ljava/lang/Object;)V
++
+     .line 468
+     iget-boolean v0, p0, Lcom/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment;->mIsFragmentCreated:Z
+ 
+--- dec_orig/smali/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseActivity.smali	2026-12-31 00:38:35.580692037 +0000
++++ dec4/smali/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseActivity.smali	2026-12-31 00:38:35.584183907 +0000
+@@ -77,3 +77,15 @@
+     :goto_0
+     return-void
+ .end method
++
++.method public dispatchTouchEvent(Landroid/view/MotionEvent;)Z
++    .locals 1
++
++    invoke-static {p1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchNav;->onTouch(Ljava/lang/Object;)V
++
++    invoke-super {p0, p1}, Lcom/liskovsoft/smartyoutubetv2/tv/ui/common/LeanbackActivity;->dispatchTouchEvent(Landroid/view/MotionEvent;)Z
++
++    move-result v0
++
++    return v0
++.end method

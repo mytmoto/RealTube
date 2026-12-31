@@ -24,6 +24,7 @@ Settings → General → **Hide content**. The first time you open RealTube, a w
 | ✔ Tell YouTube "Don't recommend channel" for channels RealTube hides | Sends YouTube's own feedback (once per channel, at most 30 an hour, only when signed in) so your recommendations get cleaner over time. You can clear it in YouTube's history settings. |
 | ✔ Never filter channels I subscribe to | RealTube learns your subscriptions from the Subscriptions feed |
 | Recently hidden by RealTube | Shows what was hidden and why; pick a channel to bring it back |
+| Filter status | Shows whether the AI lists loaded, how many videos were checked and hidden, recent events, and a button to reload the lists |
 
 In any video's menu:
 - **Report channel as AI** – one click: hides the channel and sends it to the community list for review (no account needed)
@@ -48,8 +49,8 @@ Every report is reviewed by a person before anything is added. Channels that mai
 
 ## Install
 Pick the APK for your device from [`download/`](download) (checksums in [SHA256SUMS.txt](download/SHA256SUMS.txt)):
-- **[RealTube_32.99.6_arm64-v8a.apk](download/RealTube_32.99.6_arm64-v8a.apk)**: Nvidia Shield and most newer devices
-- **[RealTube_32.99.6_armeabi-v7a.apk](download/RealTube_32.99.6_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV. If you're unsure, this one runs almost everywhere.
+- **[RealTube_32.99.7_arm64-v8a.apk](download/RealTube_32.99.7_arm64-v8a.apk)**: Nvidia Shield and most newer devices
+- **[RealTube_32.99.7_armeabi-v7a.apk](download/RealTube_32.99.7_armeabi-v7a.apk)**: older or budget TV boxes and sticks, Fire TV, Chromecast with Google TV, and phones (many phones only accept this one). If you're unsure, this one runs almost everywhere.
 
 Install it with a file manager (allow "Unknown sources" for it) or from a PC: `adb install -r <file>.apk`.
 

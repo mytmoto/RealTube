@@ -127,6 +127,44 @@ public class AiFilter implements OptionCallback {
         sGen++;
     }
 
+    // ===================== diagnostics (Filter status screen) =====================
+    static volatile int sChecked, sNoId, sHiddenNow, sByName;
+    /** Names of listed channels seen once with their ID: catches later tiles from them that arrive without an ID. */
+    static volatile Set<String> sLearned = new HashSet<String>();
+    static volatile long sLearnedSavedAt;
+
+    static void learnName(String name) {
+        String k = AiNet.loose(name);
+        if (k == null || sLearned.contains(k)) return;
+        Set<String> s = new HashSet<String>(sLearned);
+        s.add(k);
+        sLearned = s;
+        long now = System.currentTimeMillis();
+        if (now - sLearnedSavedAt > 60000) {
+            sLearnedSavedAt = now;
+            saveSet("learned_names", s);
+        }
+    }
+    static volatile long sListsAt;
+    static volatile String sListInfo = "not loaded yet";
+    static final java.util.LinkedList<String> sTrace = new java.util.LinkedList<String>();
+
+    static void trace(String msg) {
+        try {
+            String t = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date());
+            synchronized (sTrace) {
+                sTrace.addFirst(t + "  " + msg);
+                while (sTrace.size() > 25) sTrace.removeLast();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static String err(Throwable t) {
+        String m = t.getMessage();
+        return t.getClass().getSimpleName() + (m == null ? "" : ": " + (m.length() > 120 ? m.substring(0, 120) : m));
+    }
+
     private final String mKey;
 
     public AiFilter(String key) {
@@ -174,6 +212,7 @@ public class AiFilter implements OptionCallback {
         sAsked = copy(p.getStringSet("asked_checker", null));
         sTold = copy(p.getStringSet("told_youtube", null));
         sMarked = copy(p.getStringSet("marked", null));
+        sLearned = copy(p.getStringSet("learned_names", null));
         sNotAi = copy(p.getStringSet("not_ai", null));
         sAuto = copy(p.getStringSet("auto", null));
         sFlagged = copy(p.getStringSet("flagged", null));
@@ -260,7 +299,10 @@ public class AiFilter implements OptionCallback {
                 }
             }
             int gen = sGen;
+            sChecked++;
+            if (v.channelId == null) sNoId++;
             boolean hidden = decide(v, group);
+            if (hidden) sHiddenNow++;
             if (vid != null) {
                 int verdict = hidden ? V_HIDE : (v.title != null && v.title.startsWith(TAG) ? V_TAG : V_SHOW);
                 synchronized (sVerdicts) {
@@ -268,7 +310,8 @@ public class AiFilter implements OptionCallback {
                 }
             }
             return hidden;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            trace("filter error: " + err(t));
         }
         return false;
     }
@@ -295,7 +338,14 @@ public class AiFilter implements OptionCallback {
             if (auto != null) return hide(v, reasonOf(auto) != null ? reasonOf(auto) : "detected as AI");
             if (sKeywords && keywordMatch(v)) return hide(v, "AI words in the title or channel name");
             if (sLists || sProbable) ensureLists();
-            if (sLists && sConfirmed.matches(id, name)) return hide(v, "on a community AI list");
+            if (sLists && id != null && sConfirmed.ids.contains(id)) {
+                learnName(name);
+                return hide(v, "on a community AI list");
+            }
+            if (sLists && id == null && name != null && (sConfirmed.matches(null, name) || sLearned.contains(AiNet.loose(name)))) {
+                sByName++;
+                return hide(v, "on a community AI list (matched by name)");
+            }
 
             String probable = null;
             if (sProbable && sProbableSet.matches(id, name)) probable = "probably AI (community lists and reports)";
@@ -314,7 +364,8 @@ public class AiFilter implements OptionCallback {
             }
             if (sPrecheck && (type == 0 || type == 2 || type == 9 || type == 14 || type == 15 || type == 1)) queuePrecheck(v);
             if (sShare && !sub && id != null && !sAsked.contains(id)) queueChecker(v);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            trace("decide error: " + err(t));
         }
         return false;
     }
@@ -437,6 +488,7 @@ public class AiFilter implements OptionCallback {
         String text = readFile(f);
         if (f != null && (text == null || System.currentTimeMillis() - f.lastModified() > LIST_MAX_AGE)) {
             String fresh = AiNet.download(urls);
+            trace(file + ": " + (fresh == null ? "download failed (" + AiNet.sLastDownloadError + ")" : "downloaded " + fresh.length() / 1024 + " KB") + (text != null ? ", have cached copy" : ""));
             if (fresh != null && (fresh.length() > 200 || text == null)) {
                 writeFile(f, fresh);
                 text = fresh;
@@ -449,10 +501,16 @@ public class AiFilter implements OptionCallback {
 
     static void loadLists() {
         try {
+            trace("loading lists");
             sAllowGlobal = loadTier("ai_allow.txt", AiNet.ALLOW_LISTS);
             if (sLists) sConfirmed = loadTier("ai_channels.txt", AiNet.CONFIRMED_LISTS);
             if (sProbable) sProbableSet = loadTier("ai_probable.txt", AiNet.PROBABLE_LISTS);
-        } catch (Throwable ignored) {
+            sListsAt = System.currentTimeMillis();
+            sListInfo = sConfirmed.ids.size() + " confirmed + " + sProbableSet.ids.size() + " probable channels, " + sAllowGlobal.ids.size() + " allowed";
+            trace("lists loaded: " + sListInfo);
+        } catch (Throwable t) {
+            sListInfo = "failed: " + err(t);
+            trace("list error: " + err(t));
         }
         changed();
     }
@@ -476,14 +534,22 @@ public class AiFilter implements OptionCallback {
             load();
             if (v == null || v.videoId == null || v.isChapter) return;
             if (!(sLabel || sComments || sUploads)) return;
+            if (!v.videoId.equals(sLastChecked)) trace("playing: " + v.getAuthor() + " (channel id " + (v.channelId == null ? "unknown" : "known") + ")");
             if (v.videoId.equals(sLastChecked)) return;
             sLastChecked = v.videoId;
-            if (isAllowed(v.channelId, v.getAuthor())) return;
-            if (sKeepSubs && (v.isSubscribed || (v.channelId != null && sSubs.contains(v.channelId)))) return;
+            if (isAllowed(v.channelId, v.getAuthor())) {
+                trace("skip check: on Not AI / allow list");
+                return;
+            }
+            if (sKeepSubs && (v.isSubscribed || (v.channelId != null && sSubs.contains(v.channelId)))) {
+                trace("skip check: subscribed channel");
+                return;
+            }
             bgLater(new Runnable() {
                 @Override
                 public void run() {
                     if (stillPlaying(v)) checkPlaying(v);
+                    else trace("skip check: video no longer playing");
                 }
             }, 10000);   // let playback settle first
         } catch (Throwable ignored) {
@@ -494,15 +560,20 @@ public class AiFilter implements OptionCallback {
         try {
             if ((sLists || sProbable) && sConfirmed.isEmpty()) loadLists();
             String page = AiNet.get(AiNet.watchUrl(v.videoId));
-            if (v.channelId == null) v.channelId = AiNet.ownerChannelId(page);
+            String owner = AiNet.ownerChannelId(page);
+            trace("watch page " + page.length() / 1024 + " KB, owner " + (owner == null ? "not found" : owner) + ", on list: " + (owner != null && sConfirmed.ids.contains(owner)) + ", lists " + sConfirmed.ids.size());
+            if (v.channelId == null) v.channelId = owner;
             String strong = null;
             if (sLabel) {
                 strong = AiNet.youtubeLabel(page);
                 if (strong == null && AiNet.descriptionSaysAi(page)) strong = "the description says it was made with AI";
-                if (strong == null && sLists && (sConfirmed.ids.contains(AiNet.ownerChannelId(page)) || sConfirmed.hasHandle(AiNet.ownerHandle(page))))
+                if (strong == null && sLists && (sConfirmed.ids.contains(AiNet.ownerChannelId(page)) || sConfirmed.hasHandle(AiNet.ownerHandle(page)))) {
                     strong = "on a community AI list";
+                    learnName(v.getAuthor());
+                }
             }
             if (strong != null) {
+                trace("hiding " + v.getAuthor() + ": " + strong);
                 remember("auto", v, strong);
                 onMain(v, strong, true);
                 return;
@@ -520,7 +591,9 @@ public class AiFilter implements OptionCallback {
                 remember("flagged", v, soft);
                 onMain(v, soft, sHideProbable);
             }
-        } catch (Throwable ignored) {
+            if (soft == null) trace("play check: nothing found for " + v.getAuthor());
+        } catch (Throwable t) {
+            trace("play check error: " + err(t));
         }
     }
 
@@ -824,6 +897,7 @@ public class AiFilter implements OptionCallback {
                 recent = sRecent.size();
             }
             addToggle(list, "Recently hidden by RealTube (" + recent + " channels, " + sHiddenCount + " videos so far) \u2013 see why, restore", "show_recent", false);
+            addToggle(list, "Filter status \u2013 lists: " + sListInfo + "; " + sChecked + " videos checked", "show_status", false);
             int notAi = sNotAi.size();
             if (notAi > 0) addToggle(list, "Clear your \"Not AI\" list (" + notAi + ")", "clear_not_ai", false);
             int marks = sMarked.size() + sMarkedVideos.size();
@@ -839,6 +913,10 @@ public class AiFilter implements OptionCallback {
         load();
         if ("show_recent".equals(mKey)) {
             showRecent();
+            return;
+        }
+        if ("show_status".equals(mKey)) {
+            showStatus();
             return;
         }
         if ("clear_not_ai".equals(mKey)) {
@@ -878,6 +956,41 @@ public class AiFilter implements OptionCallback {
         else if ("ai_share".equals(mKey)) sShare = on;
         saveBool(mKey, on);
         if (("ai_lists".equals(mKey) || "ai_warn".equals(mKey)) && on) reloadLists(false);
+    }
+
+    /** Diagnostics: what loaded, what was checked, recent events. Picking "Reload" forces a fresh download. */
+    static void showStatus() {
+        try {
+            Context c = ctx();
+            if (c == null) return;
+            final AppDialogPresenter d = AppDialogPresenter.instance(c);
+            List<OptionItem> items = new ArrayList<OptionItem>();
+            OptionCallback none = new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                }
+            };
+            long age = sListsAt == 0 ? -1 : (System.currentTimeMillis() - sListsAt) / 60000;
+            items.add(UiOptionItem.from("Lists: " + sListInfo + (age >= 0 ? " (loaded " + age + " min ago)" : ""), none));
+            items.add(UiOptionItem.from("Videos checked: " + sChecked + ", without a channel ID: " + sNoId + ", hidden: " + sHiddenNow + " (" + sByName + " matched by name; " + sLearned.size() + " names learned)", none));
+            items.add(UiOptionItem.from("Filters on: " + (isEnabled() ? "yes" : "NO"), none));
+            items.add(UiOptionItem.from("\u21bb Reload the lists now", new OptionCallback() {
+                @Override
+                public void onSelect(OptionItem item) {
+                    reloadLists(true);
+                    toast("Reloading lists\u2026 open Filter status again in a few seconds");
+                    d.closeDialog();
+                }
+            }));
+            List<String> t;
+            synchronized (sTrace) {
+                t = new ArrayList<String>(sTrace);
+            }
+            for (String line : t) items.add(UiOptionItem.from(line, none));
+            d.appendStringsCategory("Filter status", items);
+            d.showDialog("RealTube filter status");
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Dialog listing recently hidden channels with the reason; picking one restores it (Not AI). */

@@ -1,13 +1,21 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.6_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_arm64-v8a.apk"
+        ]
+    },
+    "32.99.7": {
+        "versionCode": 24897,
+        "changelog": [
+            "Catches far more AI videos: most video tiles carry no channel ID, so RealTube now also matches channels by name (AiSList handle lists, plus names it learns as it goes)",
+            "Phones and tablets: tapping a menu item or the videos closes the side menu; swipe left to close it, swipe right from the screen edge to open it",
+            "New 'Filter status' screen under Settings > General > Hide content: shows whether the AI lists loaded, what was checked and hidden, and lets you reload the lists"
         ]
     },
     "32.99.6": {

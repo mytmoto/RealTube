@@ -25,10 +25,12 @@ public final class AiNet {
     static final String RAW = "https://raw.githubusercontent.com/";
     public static final String[] CONFIRMED_LISTS = {
             RAW + "Override92/AiSList/main/AiSList/aislist_blocklist_channelids.txt",
+            RAW + "Override92/AiSList/main/AiSList/aislist_blocklist.txt",   // handles: match tiles that carry no channel ID by name
             RAW + "mytmoto/youtube-ai-channel-list/main/list.txt",
             RAW + "NikoboiNFTB/DeSlop/refs/heads/main/block/list.txt"};
     public static final String[] PROBABLE_LISTS = {
             RAW + "Override92/AiSList/main/AiSList/aislist_warnlist_channelids.txt",
+            RAW + "Override92/AiSList/main/AiSList/aislist_warnlist.txt",
             RAW + "mytmoto/youtube-ai-channel-list/main/probable.txt",
             "https://ai-channel-list-relay.mytguy.workers.dev/probable.txt"};
     public static final String SCORE = "https://ai-channel-list-relay.mytguy.workers.dev/score";
@@ -154,7 +156,14 @@ public final class AiNet {
                 continue;
             }
             Matcher m = ID.matcher(line);
-            if (m.find()) into.ids.add(m.group());
+            if (m.find()) {
+                into.ids.add(m.group());
+                int hash = line.indexOf(" # ");
+                if (hash > 0) {   // "<id> @handle # Channel Name" -> also match by name (tiles without a channel ID)
+                    String k = loose(line.substring(hash + 3));
+                    if (k != null && k.length() >= 6) into.names.add(k);
+                }
+            }
             m = HANDLE.matcher(line);
             if (m.find()) {
                 String h = m.group(1).toLowerCase();
@@ -168,6 +177,8 @@ public final class AiNet {
     }
 
     /** Downloads every URL and joins the bodies; failures are skipped. Returns null if nothing came back. */
+    public static volatile String sLastDownloadError = "none";
+
     public static String download(String[] urls) {
         StringBuilder b = new StringBuilder();
         int ok = 0;
@@ -175,7 +186,9 @@ public final class AiNet {
             try {
                 b.append(get(u)).append('\n');
                 ok++;
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                String m = t.getMessage();
+                sLastDownloadError = t.getClass().getSimpleName() + (m == null ? "" : ": " + m);
             }
         }
         return ok == 0 ? null : b.toString();
