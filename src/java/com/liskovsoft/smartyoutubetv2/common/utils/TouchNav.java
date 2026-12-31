@@ -11,10 +11,12 @@ import android.os.Looper;
  * crashes the app if an activity's window callback is replaced.)
  *
  * SmartTube is built for TV remotes: the side menu closes when focus moves right, which never happens with a
- * finger. This wraps the activity's Window.Callback so that:
- *  - touching anywhere to the right of the open menu closes it,
+ * finger. On touch screens:
+ *  - touching the videos to the right of the open menu closes it,
  *  - swiping left on the open menu closes it,
- *  - swiping right from the left screen edge opens it again (Back also opens it, as before).
+ *  - tapping a menu item opens that section and then closes the menu.
+ * Back (button or the system edge gesture) opens the menu, as before. Animations start only after the finger
+ * lifts and never while another one runs, so they can't fight a scroll.
  * Remote/D-pad input never produces touch events, so TV behaviour is unchanged.
  *
  * Pure reflection: no stubs needed.
@@ -23,6 +25,7 @@ public final class TouchNav {
     private TouchNav() {
     }
 
+    static volatile boolean sFingerDown;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static volatile java.lang.ref.WeakReference<Object> sFragment;
@@ -54,7 +57,7 @@ public final class TouchNav {
         final Object target;
         volatile Object fragment;
         float downX = -1, downY;
-        boolean downInMenu, downAtEdge;
+        boolean downInMenu, downInContent;
 
         Wrap(Object target, Object fragment) {
             this.target = target;
@@ -74,26 +77,27 @@ public final class TouchNav {
             if (action == 0) {   // ACTION_DOWN
                 downX = x;
                 downY = y;
-                downAtEdge = !showing && x < 24 * density;
+                sFingerDown = true;
                 downInMenu = false;
+                downInContent = false;
                 if (showing) {
                     float right = menuRight(f);
-                    if (right > 0 && x > right) {
-                        transition(f, false);   // tapped the content: close the menu, let the tap through
-                    } else {
-                        downInMenu = true;
-                    }
+                    if (right > 0 && x > right) downInContent = true;
+                    else downInMenu = true;
                 }
-            } else if (action == 1 && downX >= 0) {   // ACTION_UP
+            } else if ((action == 1 || action == 3) && downX >= 0) {   // ACTION_UP / ACTION_CANCEL
+                sFingerDown = false;
                 float dx = x - downX, dy = Math.abs(y - downY);
                 float swipe = 60 * density;
                 float tap = 12 * density;
-                if (downInMenu && showing && dx < -swipe && dy < Math.abs(dx)) transition(f, false);
-                else if (downInMenu && showing && Math.abs(dx) < tap && dy < tap) transitionLater(f, false, 400);   // picked a section
-                else if (downAtEdge && !showing && dx > swipe && dy < dx) transition(f, true);
+                // Animate only after the finger is up: starting the menu animation mid-drag left the grid stuck off screen.
+                if (downInContent) transitionLater(f, false, 150);   // touched the videos: close the menu
+                else if (action == 1 && downInMenu && dx < -swipe && dy < Math.abs(dx)) transitionLater(f, false, 0);   // swiped the menu away
+                else if (action == 1 && downInMenu && Math.abs(dx) < tap && dy < tap) transitionLater(f, false, 400);   // picked a section
                 downX = -1;
-            } else if (action == 3) {   // ACTION_CANCEL
-                downX = -1;
+            } else if (action == 5) {   // ACTION_POINTER_DOWN: multi-touch, ignore this gesture
+                downInContent = false;
+                downInMenu = false;
             }
         }
 
@@ -130,7 +134,9 @@ public final class TouchNav {
                 @Override
                 public void run() {
                     try {
+                        if (sFingerDown) return;   // a new gesture started: never animate under the finger
                         if ((Boolean) f.getClass().getMethod("isInHeadersTransition").invoke(f)) return;
+                        if (!(Boolean) f.getClass().getMethod("isResumed").invoke(f)) return;
                         boolean showing = (Boolean) f.getClass().getMethod("isShowingHeaders").invoke(f);
                         if (showing != show) f.getClass().getMethod("startHeadersTransition", boolean.class).invoke(f, show);
                     } catch (Throwable ignored) {

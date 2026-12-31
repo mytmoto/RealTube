@@ -1,13 +1,20 @@
 {
     "package": {
         "downloadUrlList": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.8_armeabi-v7a.apk"
         ],
         "downloadUrlList_armeabi-v7a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_armeabi-v7a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.8_armeabi-v7a.apk"
         ],
         "downloadUrlList_arm64-v8a": [
-            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.7_arm64-v8a.apk"
+            "https://raw.githubusercontent.com/mytmoto/realtube/main/download/RealTube_32.99.8_arm64-v8a.apk"
+        ]
+    },
+    "32.99.8": {
+        "versionCode": 24898,
+        "changelog": [
+            "Phones and tablets: fixed the video grid sliding off screen and leaving a blank page while scrolling",
+            "The side menu now only animates after you lift your finger; open it with Back (button or edge swipe) as before"
         ]
     },
     "32.99.7": {
