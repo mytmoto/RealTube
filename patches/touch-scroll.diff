@@ -1,0 +1,119 @@
+diff -ru a/smali/androidx/leanback/widget/BaseGridView.smali b/smali/androidx/leanback/widget/BaseGridView.smali
+--- a/smali/androidx/leanback/widget/BaseGridView.smali
++++ b/smali/androidx/leanback/widget/BaseGridView.smali
+@@ -263,6 +263,8 @@
+ .method public dispatchTouchEvent(Landroid/view/MotionEvent;)Z
+     .locals 4
+ 
++    invoke-static {p0, p1}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchScroll;->before(Ljava/lang/Object;Landroid/view/MotionEvent;)V
++
+     .line 1041
+     invoke-virtual {p1}, Landroid/view/MotionEvent;->getAction()I
+ 
+@@ -335,10 +337,16 @@
+ 
+     .line 1051
+     :cond_3
++    invoke-virtual {p1}, Landroid/view/MotionEvent;->getActionMasked()I
++
++    move-result v0
++
+     invoke-super {p0, p1}, Landroidx/recyclerview/widget/RecyclerView;->dispatchTouchEvent(Landroid/view/MotionEvent;)Z
+ 
+     move-result p1
+ 
++    invoke-static {p0, v0}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchScroll;->after(Ljava/lang/Object;I)V
++
+     return p1
+ .end method
+ 
+diff -ru a/smali/androidx/leanback/widget/GridLayoutManager.smali b/smali/androidx/leanback/widget/GridLayoutManager.smali
+--- a/smali/androidx/leanback/widget/GridLayoutManager.smali
++++ b/smali/androidx/leanback/widget/GridLayoutManager.smali
+@@ -3732,7 +3732,29 @@
+ .end method
+ 
+ .method public canScrollHorizontally()Z
+-    .locals 2
++    .locals 5
++
++    iget-object v0, p0, Landroidx/leanback/widget/GridLayoutManager;->mBaseGridView:Landroidx/leanback/widget/BaseGridView;
++
++    const/4 v1, 0x2
++
++    iget v2, p0, Landroidx/leanback/widget/GridLayoutManager;->mOrientation:I
++
++    iget v3, p0, Landroidx/leanback/widget/GridLayoutManager;->mNumRows:I
++
++    iget-boolean v4, p0, Landroidx/leanback/widget/GridLayoutManager;->mIsPortrait:Z
++
++    invoke-static {v0, v1, v2, v3, v4}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchScroll;->isBlocked(Ljava/lang/Object;IIIZ)Z
++
++    move-result v0
++
++    if-eqz v0, :touch_ok
++
++    const/4 v0, 0x0
++
++    return v0
++
++    :touch_ok
+ 
+     .line 1057
+     iget v0, p0, Landroidx/leanback/widget/GridLayoutManager;->mOrientation:I
+@@ -3794,7 +3816,29 @@
+ .end method
+ 
+ .method public canScrollVertically()Z
+-    .locals 2
++    .locals 5
++
++    iget-object v0, p0, Landroidx/leanback/widget/GridLayoutManager;->mBaseGridView:Landroidx/leanback/widget/BaseGridView;
++
++    const/4 v1, 0x1
++
++    iget v2, p0, Landroidx/leanback/widget/GridLayoutManager;->mOrientation:I
++
++    iget v3, p0, Landroidx/leanback/widget/GridLayoutManager;->mNumRows:I
++
++    iget-boolean v4, p0, Landroidx/leanback/widget/GridLayoutManager;->mIsPortrait:Z
++
++    invoke-static {v0, v1, v2, v3, v4}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchScroll;->isBlocked(Ljava/lang/Object;IIIZ)Z
++
++    move-result v0
++
++    if-eqz v0, :touch_ok
++
++    const/4 v0, 0x0
++
++    return v0
++
++    :touch_ok
+ 
+     .line 1064
+     iget v0, p0, Landroidx/leanback/widget/GridLayoutManager;->mOrientation:I
+@@ -9555,6 +9599,24 @@
+ 
+     .line 2461
+     :cond_1
++    iget-object p2, p0, Landroidx/leanback/widget/GridLayoutManager;->mWindowAlignment:Landroidx/leanback/widget/WindowAlignment;
++
++    invoke-virtual {p2}, Landroidx/leanback/widget/WindowAlignment;->secondAxis()Landroidx/leanback/widget/WindowAlignment$Axis;
++
++    move-result-object p2
++
++    invoke-virtual {p2}, Landroidx/leanback/widget/WindowAlignment$Axis;->getMinScroll()I
++
++    move-result v0
++
++    invoke-virtual {p2}, Landroidx/leanback/widget/WindowAlignment$Axis;->getMaxScroll()I
++
++    move-result p2
++
++    invoke-static {p1, v0, p2}, Lcom/liskovsoft/smartyoutubetv2/common/utils/TouchScroll;->clamp(III)I
++
++    move-result p1
++
+     invoke-direct {p0, p1}, Landroidx/leanback/widget/GridLayoutManager;->scrollDirectionSecondary(I)I
+ 
+     move-result v1

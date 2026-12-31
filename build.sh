@@ -20,6 +20,7 @@ B=$(tr -d ' \r\n' < "$HERE/patches/BUILD")
 VC=$(sed -n 's/^  versionCode: *//p' apktool.yml); VN=$(sed -n 's/^  versionName: *//p' apktool.yml)
 sed -i "s/^  versionCode: .*/  versionCode: $((VC * 10 + B))/; s/^  versionName: .*/  versionName: $VN.$B/" apktool.yml
 patch -p1 < "$HERE/patches/code-hooks.diff"
+patch -p1 < "$HERE/patches/touch-scroll.diff"
 # app name in every language
 for f in res/values*/strings.xml; do sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">RealTube</string>#' "$f"; done
 # icons
